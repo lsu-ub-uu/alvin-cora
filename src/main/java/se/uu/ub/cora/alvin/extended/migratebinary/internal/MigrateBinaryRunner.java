@@ -75,54 +75,51 @@ public class MigrateBinaryRunner implements BatchRunner, Runnable {
 		// ensureNumberOfIndexedIsZero();
 		// readListAndIndexDataInBatches(metadataId);
 		// updateMigrateBinaryAsFinished();
-
-		// räv
-		// HttpHandler httpHandler = httpHandlerFactory.factor(
-		// "https://www.alvin-portal.org/alvin/attachment/download/alvin-record:95599/ATTACHMENT-0001.tiff");
-		// vill du läsa
-		HttpHandler httpHandler = httpHandlerFactory.factor(
+		// räv+vill du läsa
+		List<String> urls = List.of(
+				"https://www.alvin-portal.org/alvin/attachment/download/alvin-record:95599/ATTACHMENT-0001.tiff",
 				"https://www.alvin-portal.org/alvin/attachment/download/alvin-record:631044/ATTACHMENT-0001.tiff");
-		InputStream responseBinary = httpHandler.getResponseBinary();
+		int i = 6;
+		for (String url : urls) {
 
-		Uploader uploader = SpiderInstanceProvider.getUploader();
+			// räv
+			// HttpHandler httpHandler = httpHandlerFactory.factor(
+			// "https://www.alvin-portal.org/alvin/attachment/download/alvin-record:95599/ATTACHMENT-0001.tiff");
+			// vill du läsa
+			// HttpHandler httpHandler = httpHandlerFactory.factor(
+			// "https://www.alvin-portal.org/alvin/attachment/download/alvin-record:631044/ATTACHMENT-0001.tiff");
+			HttpHandler httpHandler = httpHandlerFactory.factor(url);
+			InputStream responseBinary = httpHandler.getResponseBinary();
 
-		DataRecord binaryDR = uploader.uploadSpike(migrateInfo.userId, "binary", "4",
-				responseBinary, "master");
+			Uploader uploader = SpiderInstanceProvider.getUploader();
 
-		migrateInfo.numberOfProcessedRecords++;
-		migrateInfo.numberOfMigratedBinaries++;
+			DataRecord binaryDR = uploader.uploadSpike(migrateInfo.userId, "binary",
+					String.valueOf(i), responseBinary, "master");
 
-		DataRecordGroup binaryRG = binaryDR.getDataRecordGroup();
-		DataGroup masterG = binaryRG.getFirstGroupWithNameInData("master");
+			migrateInfo.numberOfProcessedRecords++;
+			migrateInfo.numberOfMigratedBinaries++;
 
-		String fileSizeS = masterG.getFirstAtomicValueWithNameInData("fileSize");
-		// long binaryAmountB = Long.parseLong(fileSizeS);
-		// double binaryAmountMB = binaryAmountB / 1048576.0;
-		// migrateInfo.amountOfMigratedData += binaryAmountMB;
-		BigDecimal binaryAmountB = new BigDecimal(fileSizeS);
-		BigDecimal binaryAmountMB = binaryAmountB.divide(new BigDecimal("1048576"), 2,
-				RoundingMode.HALF_UP);
-		migrateInfo.amountOfMigratedData = migrateInfo.amountOfMigratedData.add(binaryAmountMB);
-		Instant end = Instant.now();
-		long seconds = ChronoUnit.SECONDS.between(start, end);
-		// double mbSec = binaryAmountMB / seconds;
+			DataRecordGroup binaryRG = binaryDR.getDataRecordGroup();
+			DataGroup masterG = binaryRG.getFirstGroupWithNameInData("master");
 
-		BigDecimal mbSec = binaryAmountMB.divide(new BigDecimal(seconds), 2, RoundingMode.HALF_UP);
-		migrateInfo.mbSec = mbSec;
+			String fileSizeS = masterG.getFirstAtomicValueWithNameInData("fileSize");
+			// long binaryAmountB = Long.parseLong(fileSizeS);
+			// double binaryAmountMB = binaryAmountB / 1048576.0;
+			// migrateInfo.amountOfMigratedData += binaryAmountMB;
+			BigDecimal binaryAmountB = new BigDecimal(fileSizeS);
+			BigDecimal binaryAmountMB = binaryAmountB.divide(new BigDecimal("1048576"), 2,
+					RoundingMode.HALF_UP);
+			migrateInfo.amountOfMigratedData = migrateInfo.amountOfMigratedData.add(binaryAmountMB);
+			Instant end = Instant.now();
+			long seconds = ChronoUnit.SECONDS.between(start, end);
+			// double mbSec = binaryAmountMB / seconds;
+
+			BigDecimal mbSec = binaryAmountMB.divide(new BigDecimal(seconds), 2,
+					RoundingMode.HALF_UP);
+			migrateInfo.mbSec = mbSec;
+			i++;
+		}
 		migrateInfo.status = "finished";
-
-		// String fileSizeS = masterG.getFirstAtomicValueWithNameInData("fileSize");
-		// BigDecimal binaryAmountB = new BigDecimal(fileSizeS);
-		// BigDecimal binaryAmountMB = binaryAmountB.divide(new BigDecimal("1048576"), 2,
-		// RoundingMode.HALF_UP);
-		// migrateInfo.amountOfMigratedData = migrateInfo.amountOfMigratedData.add(binaryAmountMB);
-		//
-		// Instant end = Instant.now();
-		// long seconds = ChronoUnit.SECONDS.between(start, end);
-		// BigDecimal mbSec = migrateInfo.amountOfMigratedData.divide(new BigDecimal(seconds), 2,
-		// RoundingMode.HALF_UP);
-		// migrateInfo.status = "finished";
-
 		storeMigrateBinary();
 	}
 
