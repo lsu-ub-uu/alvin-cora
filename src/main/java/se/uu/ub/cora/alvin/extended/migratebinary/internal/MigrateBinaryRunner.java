@@ -19,12 +19,19 @@
 package se.uu.ub.cora.alvin.extended.migratebinary.internal;
 
 import java.io.InputStream;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
 
 import se.uu.ub.cora.alvin.batch.BatchRunner;
 import se.uu.ub.cora.bookkeeper.recordtype.RecordTypeHandler;
 import se.uu.ub.cora.bookkeeper.termcollector.DataGroupTermCollector;
+import se.uu.ub.cora.data.DataGroup;
+import se.uu.ub.cora.data.DataRecord;
+import se.uu.ub.cora.data.DataRecordGroup;
 import se.uu.ub.cora.httphandler.HttpHandler;
 import se.uu.ub.cora.httphandler.HttpHandlerFactory;
 import se.uu.ub.cora.search.RecordIndexer;
@@ -62,83 +69,62 @@ public class MigrateBinaryRunner implements BatchRunner, Runnable {
 
 	@Override
 	public void run() {
+		Instant start = Instant.now();
 		// setNeededDependenciesInClass();
 		// String metadataId = recordTypeHandler.getDefinitionId();
 		// ensureNumberOfIndexedIsZero();
 		// readListAndIndexDataInBatches(metadataId);
 		// updateMigrateBinaryAsFinished();
-		System.err.println("TRAMS" + migrateInfo);
 
 		// räv
-		HttpHandler httpHandler = httpHandlerFactory.factor(
-				"https://www.alvin-portal.org/alvin/attachment/download/alvin-record:95599/ATTACHMENT-0001.tiff");
-		// vill du läsa
 		// HttpHandler httpHandler = httpHandlerFactory.factor(
-		// "https://www.alvin-portal.org/alvin/attachment/download/alvin-record:631044/ATTACHMENT-0001.tiff");
+		// "https://www.alvin-portal.org/alvin/attachment/download/alvin-record:95599/ATTACHMENT-0001.tiff");
+		// vill du läsa
+		HttpHandler httpHandler = httpHandlerFactory.factor(
+				"https://www.alvin-portal.org/alvin/attachment/download/alvin-record:631044/ATTACHMENT-0001.tiff");
 		InputStream responseBinary = httpHandler.getResponseBinary();
 
 		Uploader uploader = SpiderInstanceProvider.getUploader();
 
-		uploader.uploadSpike(migrateInfo.userId, "binary", "2", responseBinary, "master");
-		// HttpMultiPartUploader httpHandlerUpload =
-		// httpHandlerFactory.factorHttpMultiPartUploader();
-		// addStreamInfoToHttpHandler(httpHandler);
-		// httpHandler.done();
+		DataRecord binaryDR = uploader.uploadSpike(migrateInfo.userId, "binary", "4",
+				responseBinary, "master");
+
+		migrateInfo.numberOfProcessedRecords++;
+		migrateInfo.numberOfMigratedBinaries++;
+
+		DataRecordGroup binaryRG = binaryDR.getDataRecordGroup();
+		DataGroup masterG = binaryRG.getFirstGroupWithNameInData("master");
+
+		String fileSizeS = masterG.getFirstAtomicValueWithNameInData("fileSize");
+		// long binaryAmountB = Long.parseLong(fileSizeS);
+		// double binaryAmountMB = binaryAmountB / 1048576.0;
+		// migrateInfo.amountOfMigratedData += binaryAmountMB;
+		BigDecimal binaryAmountB = new BigDecimal(fileSizeS);
+		BigDecimal binaryAmountMB = binaryAmountB.divide(new BigDecimal("1048576"), 2,
+				RoundingMode.HALF_UP);
+		migrateInfo.amountOfMigratedData = migrateInfo.amountOfMigratedData.add(binaryAmountMB);
+		Instant end = Instant.now();
+		long seconds = ChronoUnit.SECONDS.between(start, end);
+		// double mbSec = binaryAmountMB / seconds;
+
+		BigDecimal mbSec = binaryAmountMB.divide(new BigDecimal(seconds), 2, RoundingMode.HALF_UP);
+		migrateInfo.mbSec = mbSec;
+		migrateInfo.status = "finished";
+
+		// String fileSizeS = masterG.getFirstAtomicValueWithNameInData("fileSize");
+		// BigDecimal binaryAmountB = new BigDecimal(fileSizeS);
+		// BigDecimal binaryAmountMB = binaryAmountB.divide(new BigDecimal("1048576"), 2,
+		// RoundingMode.HALF_UP);
+		// migrateInfo.amountOfMigratedData = migrateInfo.amountOfMigratedData.add(binaryAmountMB);
+		//
+		// Instant end = Instant.now();
+		// long seconds = ChronoUnit.SECONDS.between(start, end);
+		// BigDecimal mbSec = migrateInfo.amountOfMigratedData.divide(new BigDecimal(seconds), 2,
+		// RoundingMode.HALF_UP);
+		// migrateInfo.status = "finished";
+
+		storeMigrateBinary();
 	}
-	//
-	// public String testDownload() {
-	// RestResponse response = recordHandler.download(authToken, recordType, recordId,
-	// representation);
-	// statusType = Response.Status.fromStatusCode(response.responseCode());
-	//
-	// return response.responseText();
-	// }
-
-	// public String testUpload() throws IOException {
-	// String url = baseRecordUrl + type + "/" + id + "/master";
-	// url = addAuthTokenToUrl(url);
-	//
-	// HttpMultiPartUploader httpHandler = httpHandlerFactory.factorHttpMultiPartUploader(url);
-	// addStreamInfoToHttpHandler(httpHandler);
-	// httpHandler.done();
-	//
-	// statusType = Response.Status.fromStatusCode(httpHandler.getResponseCode());
-	// if (responseIsOk()) {
-	// String responseText = httpHandler.getResponseText();
-	// streamId = tryToFindStreamId(responseText);
-	// return responseText;
-	// }
-	// return httpHandler.getErrorText();
-	// }
-
-	// @Override
-	// public RestResponse download(String type, String id, String representation) {
-	// HttpHandler httpHandler = createHttpHandlerForDownload(type, id, representation);
-	// Supplier<RestResponse> methodToRetry = () -> download(type, id, representation);
-	// return handlDownloadResponseFromHttpHandlerUsingMethodToRetry(httpHandler, methodToRetry);
-	// }
-	//
-	// private HttpHandler createHttpHandlerForDownload(String type, String id,
-	// String representation) {
-	// String url = baseUrl + "record/" + type + "/" + id + "/" + representation;
-	// HttpHandler httpHandler = createHttpHandlerWithAuthTokenAndUrl(url);
-	// httpHandler.setRequestMethod("GET");
-	// return httpHandler;
-	// }
-	//
-	// private RestResponse handlDownloadResponseFromHttpHandlerUsingMethodToRetry(
-	// HttpHandler httpHandler, Supplier<RestResponse> methodToRetry) {
-	// if (responseIsOk(httpHandler)) {
-	// return composeDownloadResponseForOk(httpHandler);
-	// }
-	// return handleErrorResponses(httpHandler, methodToRetry);
-	// }
-	//
-	// private RestResponse composeDownloadResponseForOk(HttpHandler httpHandler) {
-	// InputStream responseBinary = httpHandler.getResponseBinary();
-	// return new RestResponse(httpHandler.getResponseCode(), "", Optional.of(responseBinary),
-	// Optional.empty());
-	// }
 
 	private void setNeededDependenciesInClass() {
 		recordStorage = dependencyProvider.getRecordStorage();

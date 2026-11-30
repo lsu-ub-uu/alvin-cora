@@ -20,6 +20,7 @@ package se.uu.ub.cora.alvin.extended.migratebinary.internal;
 
 import static org.testng.Assert.assertEquals;
 
+import java.math.BigDecimal;
 import java.util.Collections;
 import java.util.List;
 
@@ -51,7 +52,8 @@ public class MigrateBinaryInfoTest {
 		assertEquals(migrateInfo.status, "started");
 		assertEquals(migrateInfo.errors, Collections.EMPTY_LIST);
 		assertEquals(migrateInfo.numberOfMigratedBinaries, 0);
-		assertEquals(migrateInfo.amountOfMigratedData, 0);
+		assertEquals(migrateInfo.amountOfMigratedData, new BigDecimal("0"));
+		assertEquals(migrateInfo.mbSec, new BigDecimal("0"));
 	}
 
 	@Test
@@ -62,8 +64,11 @@ public class MigrateBinaryInfoTest {
 		migrateInfo.numberOfMigratedBinaries = 343;
 		assertEquals(migrateInfo.numberOfMigratedBinaries, 343);
 
-		migrateInfo.amountOfMigratedData = 34333;
-		assertEquals(migrateInfo.amountOfMigratedData, 34333);
+		migrateInfo.amountOfMigratedData = new BigDecimal("34333.9");
+		assertEquals(migrateInfo.amountOfMigratedData, new BigDecimal("34333.9"));
+
+		migrateInfo.mbSec = new BigDecimal("77.4");
+		assertEquals(migrateInfo.mbSec, new BigDecimal("77.4"));
 		//
 		// recordId(textVariable, 1-1, noConstraint)
 		// message(textVariable, 1-1, noConstraint)

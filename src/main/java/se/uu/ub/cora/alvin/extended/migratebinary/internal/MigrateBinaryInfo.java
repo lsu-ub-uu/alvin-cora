@@ -18,6 +18,7 @@
  */
 package se.uu.ub.cora.alvin.extended.migratebinary.internal;
 
+import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -28,7 +29,8 @@ public class MigrateBinaryInfo {
 	public long totalNumberToProcess = 0;
 	public long numberOfProcessedRecords = 0;
 	public int numberOfMigratedBinaries = 0;
-	public long amountOfMigratedData = 0;
+	public BigDecimal amountOfMigratedData = new BigDecimal(0);
+	public BigDecimal mbSec = new BigDecimal(0);
 	public String status = "started";
 	public List<Error> errors = new ArrayList<>();
 	public String userId;

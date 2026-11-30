@@ -45,6 +45,7 @@ public class DataRecordGroupHandlerForMigrateBinaryImp
 		updateNumOfProcessedRecords(migrateBinary, existingMigrateBinary);
 		updateNumberOfMigratedBinaries(migrateBinary, existingMigrateBinary);
 		updateAmountOfMigratedData(migrateBinary, existingMigrateBinary);
+		updateMbSec(migrateBinary, existingMigrateBinary);
 		replaceIndexErrors(migrateBinary, existingMigrateBinary);
 		updateStatus(migrateBinary, existingMigrateBinary);
 	}
@@ -71,6 +72,11 @@ public class DataRecordGroupHandlerForMigrateBinaryImp
 			DataRecordGroup existingMigrateBinary) {
 		replaceAtomicChild(existingMigrateBinary, "amountOfMigratedData",
 				String.valueOf(migrateBinary.amountOfMigratedData));
+	}
+
+	private void updateMbSec(MigrateBinaryInfo migrateBinary,
+			DataRecordGroup existingMigrateBinary) {
+		replaceAtomicChild(existingMigrateBinary, "mbSec", String.valueOf(migrateBinary.mbSec));
 	}
 
 	private void replaceAtomicChild(DataRecordGroup existingMigrateBinary, String nameInData,
