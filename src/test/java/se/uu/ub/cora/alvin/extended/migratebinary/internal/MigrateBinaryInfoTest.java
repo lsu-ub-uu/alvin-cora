@@ -69,10 +69,5 @@ public class MigrateBinaryInfoTest {
 
 		migrateInfo.mbSec = new BigDecimal("77.4");
 		assertEquals(migrateInfo.mbSec, new BigDecimal("77.4"));
-		//
-		// recordId(textVariable, 1-1, noConstraint)
-		// message(textVariable, 1-1, noConstraint)
-		//
-		// status(collectionVariable, 1-1, noConstraint)
 	}
 }

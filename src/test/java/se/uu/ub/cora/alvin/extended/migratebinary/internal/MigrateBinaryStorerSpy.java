@@ -33,7 +33,8 @@ public class MigrateBinaryStorerSpy implements MigrateBinaryStorer {
 	@Override
 	public void store(MigrateBinaryInfo migrateBinaryInfo) {
 		// special to record the number of processed and errors, by each call
-		MCR.addCall("migrateBinary", migrateBinaryInfo, "migrateBinary.numberOfProcessedRecords",
+		MCR.addCall("migrateBinaryInfo", migrateBinaryInfo,
+				"migrateBinary.numberOfProcessedRecords",
 				migrateBinaryInfo.numberOfProcessedRecords, "migrateBinary.errors",
 				new ArrayList<>(migrateBinaryInfo.errors), "migrateBinary.status",
 				migrateBinaryInfo.status);

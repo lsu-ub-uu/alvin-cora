@@ -18,6 +18,7 @@
  */
 package se.uu.ub.cora.alvin.extended.migratebinary.internal;
 
+import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertSame;
 import static org.testng.Assert.assertTrue;
 
@@ -29,31 +30,38 @@ import org.testng.annotations.Test;
 
 import se.uu.ub.cora.alvin.spies.spider.SpiderDependencyProviderSpy;
 import se.uu.ub.cora.data.DataRecordGroup;
+import se.uu.ub.cora.data.DataRecordLink;
+import se.uu.ub.cora.data.spies.DataGroupSpy;
 import se.uu.ub.cora.data.spies.DataRecordGroupSpy;
+import se.uu.ub.cora.data.spies.DataRecordLinkSpy;
 import se.uu.ub.cora.httphandler.HttpHandlerFactory;
 import se.uu.ub.cora.httphandler.spies.HttpHandlerFactorySpy;
 import se.uu.ub.cora.logger.LoggerProvider;
 import se.uu.ub.cora.logger.spies.LoggerFactorySpy;
-import se.uu.ub.cora.storage.Filter;
-import se.uu.ub.cora.storage.StorageReadResult;
+import se.uu.ub.cora.spider.record.RecordNotFoundException;
 import se.uu.ub.cora.storage.spies.RecordStorageSpy;
 
 public class MigrateBinaryRunnerTest {
+	private static final String ALVIN_RECORD = "alvin-record";
+	private static final String RECORD_ID_LINK1 = "7987";
+	private static final String RECORD_ID_LINK2 = "6666";
+	private static final String RECORD_ID_1 = "100";
+	private static final String RECORD_ID_2 = "499";
 	private static final String FINISHED = "finished";
 	private static final String STARTED = "started";
-	private static final int TOTAL_NUMBER_TO_INDEX = 11700;
+	private static final int TOTAL_NUMBER_TO_PROCESS = 2;
 	private static final int INDEX_BATCH_SIZE = 1000;
 	private SpiderDependencyProviderSpy dependencyProvider;
-	private Filter migrateBinaryFilter;
-	private FilterRecorderRecordStorage recordStorage;
+	// private Filter migrateBinaryFilter;
+	private RecordStorageSpy recordStorage;
 	private MigrateBinaryInfo migrateBinary;
 	private MigrateBinaryRunner batchRunner;
 	private MigrateBinaryStorerSpy storerSpy;
-	long lastLoopBeforeEnd;
+	// long lastLoopBeforeEnd;
 
 	private int start = 0;
 	private int totalNumberOfMatches = 2;
-	private int numberToReturnForReadList = 2;
+	// private int numberToReturnForReadList = 2;
 	private List<DataRecordGroup> listOfDataRecordGroups = new ArrayList<>();
 	// private RecordTypeHandlerSpy recordTypeHandlerSpy;
 	private HttpHandlerFactory httpHandlerFactory;
@@ -66,7 +74,7 @@ public class MigrateBinaryRunnerTest {
 		storerSpy = new MigrateBinaryStorerSpy();
 		batchRunner = new MigrateBinaryRunner(dependencyProvider, storerSpy, httpHandlerFactory,
 				migrateBinary);
-		lastLoopBeforeEnd = (migrateBinary.totalNumberToProcess / INDEX_BATCH_SIZE);
+		// lastLoopBeforeEnd = (migrateBinary.totalNumberToProcess / INDEX_BATCH_SIZE);
 	}
 
 	private void setUpProviders() {
@@ -76,46 +84,131 @@ public class MigrateBinaryRunnerTest {
 
 	private void createDefaultParameters() {
 		String userId = "someUserId";
-		migrateBinaryFilter = new Filter();
-		migrateBinary = new MigrateBinaryInfo("someRecordId", List.of("asdfasdf"), userId);
-		migrateBinary.totalNumberToProcess = TOTAL_NUMBER_TO_INDEX;
+		// migrateBinaryFilter = new Filter();
+		migrateBinary = new MigrateBinaryInfo("someRecordId", List.of(RECORD_ID_1, RECORD_ID_2),
+				userId);
+		migrateBinary.totalNumberToProcess = TOTAL_NUMBER_TO_PROCESS;
 	}
 
 	private void setUpSpies() {
 		dependencyProvider = new SpiderDependencyProviderSpy();
-		recordStorage = new FilterRecorderRecordStorage();
-		dependencyProvider.MRV.setDefaultReturnValuesSupplier("getRecordStorage",
-				() -> recordStorage);
-		recordStorage.MRV.setDefaultReturnValuesSupplier("readList", this::createSpiderReadResult);
+		createRecordStorage();
 		httpHandlerFactory = new HttpHandlerFactorySpy();
 	}
 
-	private StorageReadResult createSpiderReadResult() {
-		StorageReadResult readResult = new StorageReadResult();
-		readResult.start = start;
-		readResult.totalNumberOfMatches = totalNumberOfMatches;
-		if (numberToReturnForReadList > 0) {
-			listOfDataRecordGroups = new ArrayList<>();
-			addRecordsToList();
-		}
-		readResult.listOfDataRecordGroups = listOfDataRecordGroups;
-		return readResult;
+	private void createRecordStorage() {
+		recordStorage = new RecordStorageSpy();
+		dependencyProvider.MRV.setDefaultReturnValuesSupplier("getRecordStorage",
+				() -> recordStorage);
+
+		DataRecordGroupSpy alvinRecord1 = createDataGroupWithFileSection(RECORD_ID_LINK1);
+		DataRecordGroupSpy alvinRecord2 = createDataGroupWithFileSection(RECORD_ID_LINK2);
+		recordStorage.MRV.setReturnValues("read", List.of(alvinRecord1, alvinRecord2));
 	}
 
-	private void addRecordsToList() {
-		int i = start;
-		while (i < numberToReturnForReadList) {
-			DataRecordGroupSpy dataRecordGroup = new DataRecordGroupSpy();
-			String id = "someId" + i;
-			dataRecordGroup.MRV.setDefaultReturnValuesSupplier("getType", () -> "dummyRecordType");
-			dataRecordGroup.MRV.setDefaultReturnValuesSupplier("getId", () -> id);
-			listOfDataRecordGroups.add(dataRecordGroup);
-			i++;
-		}
+	private DataRecordGroupSpy createDataGroupWithFileSection(String recordId) {
+		DataRecordGroupSpy alvinRecord1 = new DataRecordGroupSpy();
+
+		DataGroupSpy fileSection = createFileSection(recordId);
+		alvinRecord1.MRV.setSpecificReturnValuesSupplier("getFirstGroupWithNameInData",
+				() -> fileSection, "fileSection");
+
+		return alvinRecord1;
+	}
+
+	private DataGroupSpy createFileSection(String recordId) {
+		DataGroupSpy fileSection = new DataGroupSpy();
+		DataGroupSpy fileGroup1 = createFileGroup(recordId, "FG1");
+		fileSection.MRV.setSpecificReturnValuesSupplier("getAllGroupsWithNameInData",
+				() -> List.of(fileGroup1), "fileGroup");
+		return fileSection;
+	}
+
+	private DataGroupSpy createFileGroup(String recordId, String fileGroupPrefix) {
+		DataGroupSpy fileGroup = new DataGroupSpy();
+		DataGroupSpy file = createFile(recordId, fileGroupPrefix, "FILE1");
+		fileGroup.MRV.setSpecificReturnValuesSupplier("getAllGroupsWithNameInData",
+				() -> List.of(file), "file");
+		return fileGroup;
+	}
+
+	private DataGroupSpy createFile(String recordId, String fileGroup, String fileName) {
+		DataGroupSpy file = new DataGroupSpy();
+		DataRecordLinkSpy fileLocation = createFileLocation(recordId, fileGroup, fileName);
+		file.MRV.setSpecificReturnValuesSupplier("getFirstChildOfTypeAndName", () -> fileLocation,
+				DataRecordLink.class, "fileLocation");
+
+		return file;
+	}
+
+	private DataRecordLinkSpy createFileLocation(String recordId, String fileGroup,
+			String fileName) {
+		DataRecordLinkSpy fileLocation = new DataRecordLinkSpy();
+		fileLocation.MRV.setDefaultReturnValuesSupplier("getLinkedRecordId",
+				() -> "alvin-record_" + recordId + "-" + fileGroup + fileName);
+		return fileLocation;
+	}
+
+	// private StorageReadResult createSpiderReadResult() {
+	// StorageReadResult readResult = new StorageReadResult();
+	// readResult.start = start;
+	// readResult.totalNumberOfMatches = totalNumberOfMatches;
+	// if (numberToReturnForReadList > 0) {
+	// listOfDataRecordGroups = new ArrayList<>();
+	// addRecordsToList();
+	// }
+	// readResult.listOfDataRecordGroups = listOfDataRecordGroups;
+	// return readResult;
+	// }
+	//
+	// private void addRecordsToList() {
+	// int i = start;
+	// while (i < numberToReturnForReadList) {
+	// DataRecordGroupSpy dataRecordGroup = new DataRecordGroupSpy();
+	// String id = "someId" + i;
+	// dataRecordGroup.MRV.setDefaultReturnValuesSupplier("getType", () -> "dummyRecordType");
+	// dataRecordGroup.MRV.setDefaultReturnValuesSupplier("getId", () -> id);
+	// listOfDataRecordGroups.add(dataRecordGroup);
+	// i++;
+	// }
+	// }
+
+	@Test
+	public void testRecordsNotFound() {
+		Exception e = RecordNotFoundException.withMessage("record not found");
+		recordStorage.MRV.setSpecificReturnValuesSupplier("read", () -> {
+			sneakyThrow(e);
+			return null;
+		}, ALVIN_RECORD, RECORD_ID_2);
+
+		batchRunner.run();
+
+		recordStorage.MCR.assertNumberOfCallsToMethod("read", 2);
+		recordStorage.MCR.assertCalledParameters("read", ALVIN_RECORD, RECORD_ID_1);
+		recordStorage.MCR.assertCalledParameters("read", ALVIN_RECORD, RECORD_ID_2);
+
+		storerSpy.MCR.assertParameterAsEqual("store", 0, "migrateBinaryInfo", migrateBinary);
+		Error error = migrateBinary.errors.get(0);
+		assertEquals(error.recordId, RECORD_ID_2);
+		assertEquals(error.message, e.getMessage());
+
+	}
+
+	public static <T extends Throwable> void sneakyThrow(Throwable t) throws T {
+		throw (T) t;
 	}
 
 	@Test
-	public void testInit() {
+	public void testRecordsAreRead() {
+		batchRunner.run();
+
+		recordStorage.MCR.assertNumberOfCallsToMethod("read", 2);
+		recordStorage.MCR.assertCalledParameters("read", ALVIN_RECORD, RECORD_ID_1);
+		recordStorage.MCR.assertCalledParameters("read", ALVIN_RECORD, RECORD_ID_2);
+	}
+
+	@Test
+	public void testOnlyForTest() {
 		assertTrue(batchRunner instanceof Runnable);
 
 		assertSame(batchRunner.onlyForTestGetDependencyProvider(), dependencyProvider);
@@ -134,22 +227,22 @@ public class MigrateBinaryRunnerTest {
 	// assertAllFiltersAreSentCorrectlyToReadList("readList");
 	// }
 
-	class FilterRecorderRecordStorage extends RecordStorageSpy {
-		List<Long> from = new ArrayList<>();
-		List<Long> to = new ArrayList<>();
-
-		public FilterRecorderRecordStorage() {
-			super();
-			MRV.setDefaultReturnValuesSupplier("readList", StorageReadResult::new);
-		}
-
-		@Override
-		public StorageReadResult readList(String type, Filter filter) {
-			from.add(filter.fromNo);
-			to.add(filter.toNo);
-			return (StorageReadResult) MCR.addCallAndReturnFromMRV("type", type, "filter", filter);
-		};
-	}
+	// class FilterRecorderRecordStorage extends RecordStorageSpy {
+	// List<Long> from = new ArrayList<>();
+	// List<Long> to = new ArrayList<>();
+	//
+	// public FilterRecorderRecordStorage() {
+	// super();
+	// MRV.setDefaultReturnValuesSupplier("readList", StorageReadResult::new);
+	// }
+	//
+	// @Override
+	// public StorageReadResult readList(String type, Filter filter) {
+	// from.add(filter.fromNo);
+	// to.add(filter.toNo);
+	// return (StorageReadResult) MCR.addCallAndReturnFromMRV("type", type, "filter", filter);
+	// };
+	// }
 
 	// private void assertAllFiltersAreSentCorrectlyToReadList(String methodName) {
 	// long from = 1;
