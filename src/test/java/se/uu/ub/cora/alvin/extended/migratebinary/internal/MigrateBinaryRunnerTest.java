@@ -34,7 +34,6 @@ import se.uu.ub.cora.data.DataRecordLink;
 import se.uu.ub.cora.data.spies.DataGroupSpy;
 import se.uu.ub.cora.data.spies.DataRecordGroupSpy;
 import se.uu.ub.cora.data.spies.DataRecordLinkSpy;
-import se.uu.ub.cora.httphandler.HttpHandlerFactory;
 import se.uu.ub.cora.httphandler.spies.HttpHandlerFactorySpy;
 import se.uu.ub.cora.logger.LoggerProvider;
 import se.uu.ub.cora.logger.spies.LoggerFactorySpy;
@@ -51,6 +50,10 @@ public class MigrateBinaryRunnerTest {
 	private static final String STARTED = "started";
 	private static final int TOTAL_NUMBER_TO_PROCESS = 2;
 	private static final int INDEX_BATCH_SIZE = 1000;
+	private static final String BINARY_TEMPLATE_URL_ALVIN = "https://www.alvin-portal.org/alvin/attachment/download/alvin-record:#RECORDID#/#BINARYID#";
+
+	private static final String BINARY_TEMPLATE_URL_FEDORA = "http://localhost:8088/fedora/objects/alvin-record:#RECORDID#/datastreams/#BINARYID#/content";
+
 	private SpiderDependencyProviderSpy dependencyProvider;
 	// private Filter migrateBinaryFilter;
 	private RecordStorageSpy recordStorage;
@@ -64,7 +67,7 @@ public class MigrateBinaryRunnerTest {
 	// private int numberToReturnForReadList = 2;
 	private List<DataRecordGroup> listOfDataRecordGroups = new ArrayList<>();
 	// private RecordTypeHandlerSpy recordTypeHandlerSpy;
-	private HttpHandlerFactory httpHandlerFactory;
+	private HttpHandlerFactorySpy httpHandlerFactory;
 
 	@BeforeMethod
 	public void setUp() {
@@ -86,7 +89,7 @@ public class MigrateBinaryRunnerTest {
 		String userId = "someUserId";
 		// migrateBinaryFilter = new Filter();
 		migrateBinary = new MigrateBinaryInfo("someRecordId", List.of(RECORD_ID_1, RECORD_ID_2),
-				userId);
+				userId, BINARY_TEMPLATE_URL_ALVIN);
 		migrateBinary.totalNumberToProcess = TOTAL_NUMBER_TO_PROCESS;
 	}
 
@@ -174,6 +177,15 @@ public class MigrateBinaryRunnerTest {
 	// }
 
 	@Test
+	public void testRecordsAreRead() {
+		batchRunner.run();
+
+		recordStorage.MCR.assertNumberOfCallsToMethod("read", 2);
+		recordStorage.MCR.assertCalledParameters("read", ALVIN_RECORD, RECORD_ID_1);
+		recordStorage.MCR.assertCalledParameters("read", ALVIN_RECORD, RECORD_ID_2);
+	}
+
+	@Test
 	public void testRecordsNotFound() {
 		Exception e = RecordNotFoundException.withMessage("record not found");
 		recordStorage.MRV.setSpecificReturnValuesSupplier("read", () -> {
@@ -191,7 +203,6 @@ public class MigrateBinaryRunnerTest {
 		Error error = migrateBinary.errors.get(0);
 		assertEquals(error.recordId, RECORD_ID_2);
 		assertEquals(error.message, e.getMessage());
-
 	}
 
 	public static <T extends Throwable> void sneakyThrow(Throwable t) throws T {
@@ -199,12 +210,40 @@ public class MigrateBinaryRunnerTest {
 	}
 
 	@Test
-	public void testRecordsAreRead() {
+	public void testMigrateInfoIsUpdated() {
 		batchRunner.run();
 
-		recordStorage.MCR.assertNumberOfCallsToMethod("read", 2);
-		recordStorage.MCR.assertCalledParameters("read", ALVIN_RECORD, RECORD_ID_1);
-		recordStorage.MCR.assertCalledParameters("read", ALVIN_RECORD, RECORD_ID_2);
+		storerSpy.MCR.assertNumberOfCallsToMethod("store", 2);
+		storerSpy.MCR.assertParameterAsEqual("store", 0, "migrateBinary.status", "started");
+		storerSpy.MCR.assertParameterAsEqual("store", 0, "migrateBinary.numberOfProcessedRecords",
+				1);
+		storerSpy.MCR.assertParameterAsEqual("store", 0, "migrateBinary.numberOfMigratedBinaries",
+				1);
+		// TODO: test the rest
+		// storerSpy.MCR.assertParameterAsEqual("store", 0, "migrateBinary.amountOfMigratedData",
+		// new BigDecimal(1));
+		// storerSpy.MCR.assertParameterAsEqual("store", 0, "migrateBinary.mbSec",
+		// 1);
+
+		// storerSpy.MCR.assertParameterAsEqual("store", 0, "migrateBinaryInfo", migrateBinary);
+		// recordStorage.MCR.assertNumberOfCallsToMethod("read", 2);
+		// recordStorage.MCR.assertCalledParameters("read", ALVIN_RECORD, RECORD_ID_1);
+		// recordStorage.MCR.assertCalledParameters("read", ALVIN_RECORD, RECORD_ID_2);
+	}
+
+	@Test
+	public void testCreatedHttpHandler() {
+		batchRunner.run();
+
+		// String url1 = "https://www.alvin-portal.org/alvin/attachment/download/alvin-record:"
+		// + RECORD_ID_1 + "/FG1FILE1";
+		// String url2 = "https://www.alvin-portal.org/alvin/attachment/download/alvin-record:"
+		// + RECORD_ID_2 + "/FG1FILE1";
+
+		String url = migrateBinary.binaryUrlTemplate.replaceAll("#RECORDID#", RECORD_ID_LINK1);
+		url = url.replaceAll("#BINARYID#", "FG1FILE1");
+		httpHandlerFactory.MCR.assertParameters("factor", 0, url);
+		httpHandlerFactory.MCR.assertCalledParametersReturn("factor", url);
 	}
 
 	@Test

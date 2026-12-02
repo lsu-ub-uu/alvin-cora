@@ -32,14 +32,15 @@ public class MigrateBinaryInfoTest {
 	private List<String> recordIds;
 	private String batchRecordId;
 	private String userId;
+	private String binaryUrlTemplate;
 
 	@BeforeMethod
 	public void beforeMethod() {
 		batchRecordId = "someBatchRecordId";
 		recordIds = List.of("1", "44");
 		userId = "someUserId";
-
-		migrateInfo = new MigrateBinaryInfo(batchRecordId, recordIds, userId);
+		binaryUrlTemplate = "http://x.y.z/#RECORDID#/datastreams/#BINARYID#/content";
+		migrateInfo = new MigrateBinaryInfo(batchRecordId, recordIds, userId, binaryUrlTemplate);
 	}
 
 	@Test
@@ -47,6 +48,7 @@ public class MigrateBinaryInfoTest {
 		assertEquals(migrateInfo.batchRecordId, batchRecordId);
 		assertEquals(migrateInfo.totalNumberToProcess, recordIds.size());
 		assertEquals(migrateInfo.userId, userId);
+		assertEquals(migrateInfo.binaryUrlTemplate, binaryUrlTemplate);
 
 		assertEquals(migrateInfo.numberOfProcessedRecords, 0);
 		assertEquals(migrateInfo.status, "started");

@@ -26,19 +26,22 @@ public class MigrateBinaryInfo {
 
 	public String batchRecordId;
 	public List<String> recordIds;
-	public long totalNumberToProcess = 0;
-	public long numberOfProcessedRecords = 0;
+	public int totalNumberToProcess = 0;
+	public int numberOfProcessedRecords = 0;
 	public int numberOfMigratedBinaries = 0;
 	public BigDecimal amountOfMigratedData = new BigDecimal(0);
 	public BigDecimal mbSec = new BigDecimal(0);
 	public String status = "started";
 	public List<Error> errors = new ArrayList<>();
 	public String userId;
+	public String binaryUrlTemplate;
 
-	public MigrateBinaryInfo(String batchRecordId, List<String> recordIds, String userId) {
+	public MigrateBinaryInfo(String batchRecordId, List<String> recordIds, String userId,
+			String binaryUrlTemplate) {
 		this.batchRecordId = batchRecordId;
 		this.recordIds = recordIds;
 		this.userId = userId;
+		this.binaryUrlTemplate = binaryUrlTemplate;
 		this.totalNumberToProcess = recordIds.size();
 	}
 }

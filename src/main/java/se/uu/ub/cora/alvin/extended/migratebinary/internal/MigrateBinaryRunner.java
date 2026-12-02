@@ -25,8 +25,10 @@ import java.util.List;
 import se.uu.ub.cora.alvin.batch.BatchRunner;
 import se.uu.ub.cora.bookkeeper.recordtype.RecordTypeHandler;
 import se.uu.ub.cora.bookkeeper.termcollector.DataGroupTermCollector;
+import se.uu.ub.cora.data.DataGroup;
 import se.uu.ub.cora.data.DataRecordGroup;
 import se.uu.ub.cora.data.DataRecordLink;
+import se.uu.ub.cora.httphandler.HttpHandler;
 import se.uu.ub.cora.httphandler.HttpHandlerFactory;
 import se.uu.ub.cora.search.RecordIndexer;
 import se.uu.ub.cora.spider.dependency.SpiderDependencyProvider;
@@ -63,17 +65,34 @@ public class MigrateBinaryRunner implements BatchRunner, Runnable {
 	public void run() {
 		Instant start = Instant.now();
 		recordStorage = dependencyProvider.getRecordStorage();
+
 		for (String recordId : migrateInfo.recordIds) {
 			try {
 				DataRecordGroup dataRecordGroup = recordStorage.read("alvin-record", recordId);
-				dataRecordGroup.getFirstChildOfTypeAndName(DataRecordLink.class, "fileSection");
+				DataGroup fileSection = dataRecordGroup.getFirstGroupWithNameInData("fileSection");
+				List<DataGroup> fileGroups = fileSection.getAllGroupsWithNameInData("fileGroup");
+				DataGroup fileGroup = fileGroups.get(0);
+				List<DataGroup> files = fileGroup.getAllGroupsWithNameInData("file");
+				DataGroup file = files.get(0);
+				DataRecordLink fileLocation = file.getFirstChildOfTypeAndName(DataRecordLink.class,
+						"fileLocation");
+				String fileLocationLink = fileLocation.getLinkedRecordId();
+
+				fileLocationLink.indexOf("alvin-record_");
+
+				String url = migrateInfo.binaryUrlTemplate.replaceAll("#RECORDID#",
+						fileLocation.getLinkedRecordId());
+				url = url.replaceAll("#BINARYID#", "");
+				HttpHandler httpHandler = httpHandlerFactory.factor(url);
 			} catch (Exception e) {
 				// Error error = new Error("MigrateBinaryRunner", e.getMessage());
 				Error error = new Error(recordId, e.getMessage());
 				migrateInfo.errors.add(error);
 			}
+			migrateInfo.numberOfMigratedBinaries++;
+			migrateInfo.numberOfProcessedRecords++;
+			storeMigrateBinary();
 		}
-		storeMigrateBinary();
 
 		// DataRecordGroup dataRecordGroup = recordStorage.read("", "2");
 		// räv+vill du läsa

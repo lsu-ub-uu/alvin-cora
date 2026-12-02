@@ -26,7 +26,6 @@ import se.uu.ub.cora.testutils.mcr.MethodCallRecorder;
 public class MigrateBinaryStorerSpy implements MigrateBinaryStorer {
 
 	public MigrateBinaryInfo migrateBinaryInfo;
-	public long numberOfIndexed;
 	public List<Error> errors = new ArrayList<>();
 	public MethodCallRecorder MCR = new MethodCallRecorder();
 
@@ -37,9 +36,11 @@ public class MigrateBinaryStorerSpy implements MigrateBinaryStorer {
 				"migrateBinary.numberOfProcessedRecords",
 				migrateBinaryInfo.numberOfProcessedRecords, "migrateBinary.errors",
 				new ArrayList<>(migrateBinaryInfo.errors), "migrateBinary.status",
-				migrateBinaryInfo.status);
+				migrateBinaryInfo.status, "migrateBinary.numberOfMigratedBinaries",
+				migrateBinaryInfo.numberOfMigratedBinaries, "migrateBinary.amountOfMigratedData",
+				migrateBinaryInfo.amountOfMigratedData, "migrateBinary.mbSec",
+				migrateBinaryInfo.mbSec);
 		this.migrateBinaryInfo = migrateBinaryInfo;
-		numberOfIndexed = migrateBinaryInfo.numberOfProcessedRecords;
 		errors.addAll(migrateBinaryInfo.errors);
 	}
 }
