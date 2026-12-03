@@ -18,8 +18,6 @@
  */
 package se.uu.ub.cora.alvin.extended.migratebinary.internal;
 
-+
-
 import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertSame;
 import static org.testng.Assert.assertTrue;
@@ -37,11 +35,13 @@ import se.uu.ub.cora.data.spies.DataGroupSpy;
 import se.uu.ub.cora.data.spies.DataRecordGroupSpy;
 import se.uu.ub.cora.data.spies.DataRecordLinkSpy;
 import se.uu.ub.cora.httphandler.spies.HttpHandlerFactorySpy;
+import se.uu.ub.cora.httphandler.spies.HttpHandlerSpy;
 import se.uu.ub.cora.logger.LoggerProvider;
 import se.uu.ub.cora.logger.spies.LoggerFactorySpy;
 import se.uu.ub.cora.spider.dependency.SpiderInstanceProvider;
 import se.uu.ub.cora.spider.record.RecordNotFoundException;
 import se.uu.ub.cora.spider.spies.SpiderInstanceFactorySpy;
+import se.uu.ub.cora.spider.spies.UploaderSpy;
 import se.uu.ub.cora.storage.spies.RecordStorageSpy;
 
 public class MigrateBinaryRunnerTest {
@@ -74,6 +74,7 @@ public class MigrateBinaryRunnerTest {
 	private List<DataRecordGroup> listOfDataRecordGroups = new ArrayList<>();
 	// private RecordTypeHandlerSpy recordTypeHandlerSpy;
 	private HttpHandlerFactorySpy httpHandlerFactory;
+	private SpiderInstanceFactorySpy spiderInstanceFactorySpy;
 
 	@BeforeMethod
 	public void setUp() {
@@ -90,7 +91,8 @@ public class MigrateBinaryRunnerTest {
 		LoggerFactorySpy loggerFactory = new LoggerFactorySpy();
 		LoggerProvider.setLoggerFactory(loggerFactory);
 
-		SpiderInstanceProvider.setSpiderInstanceFactory(new SpiderInstanceFactorySpy());
+		spiderInstanceFactorySpy = new SpiderInstanceFactorySpy();
+		SpiderInstanceProvider.setSpiderInstanceFactory(spiderInstanceFactorySpy);
 	}
 
 	private void createDefaultParameters() {
@@ -251,21 +253,30 @@ public class MigrateBinaryRunnerTest {
 	@Test
 	public void testResponseBinaryFromHttpHandlerPassedOnToUploader() {
 		batchRunner.run();
-		
-		httpHandlerFactory.MCR.assertNumberOfCallsToMethod("factor", 8);
-		var httpHandler = httpHandlerFactory.MCR.getReturnValue("factor", 0);
-		uploa
-		assertCreatedHttpHandlerForRecordIdAndFileId(RECORD_ID_LINK1, "FG1FILE1");
-		assertCreatedHttpHandlerForRecordIdAndFileId(RECORD_ID_LINK1, "FG1FILE2");
-		
-		assertCreatedHttpHandlerForRecordIdAndFileId(RECORD_ID_LINK1, "FG2FILE1");
-		assertCreatedHttpHandlerForRecordIdAndFileId(RECORD_ID_LINK1, "FG2FILE2");
-		
-		assertCreatedHttpHandlerForRecordIdAndFileId(RECORD_ID_LINK2, "FG1FILE1");
-		assertCreatedHttpHandlerForRecordIdAndFileId(RECORD_ID_LINK2, "FG1FILE2");
-		
-		assertCreatedHttpHandlerForRecordIdAndFileId(RECORD_ID_LINK2, "FG2FILE1");
-		assertCreatedHttpHandlerForRecordIdAndFileId(RECORD_ID_LINK2, "FG2FILE2");
+
+		spiderInstanceFactorySpy.MCR.assertNumberOfCallsToMethod("factorUploader", 8);
+
+		HttpHandlerSpy httpHandler = (HttpHandlerSpy) httpHandlerFactory.MCR
+				.getReturnValue("factor", 0);
+		UploaderSpy uploaderSpy = (UploaderSpy) spiderInstanceFactorySpy.MCR
+				.getReturnValue("factorUploader", 0);
+		// TODO: i am working here....
+		// TODO: i am working here....
+		// TODO: i am working here....
+		// TODO: i am working here....
+		// TODO: i am working here....
+		// TODO: i am working here....
+		// TODO: i am working here....
+		// TODO: i am working here....
+		// TODO: i am working here....
+		// TODO: i am working here....
+		// TODO: i am working here....
+		// TODO: i am working here....
+		// TODO: i am working here....
+		// TODO: i am working here....
+		uploaderSpy.MCR.assertParameters("internalUpload", 0, migrateBinary.userId, "binary",
+				"fileName", httpHandler.MCR.getReturnValue("getResponseBinary", 0), "master");
+
 	}
 
 	@Test

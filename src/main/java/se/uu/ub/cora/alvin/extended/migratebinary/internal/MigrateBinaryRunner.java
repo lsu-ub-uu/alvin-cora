@@ -18,6 +18,7 @@
  */
 package se.uu.ub.cora.alvin.extended.migratebinary.internal;
 
+import java.io.InputStream;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -26,12 +27,15 @@ import se.uu.ub.cora.alvin.batch.BatchRunner;
 import se.uu.ub.cora.bookkeeper.recordtype.RecordTypeHandler;
 import se.uu.ub.cora.bookkeeper.termcollector.DataGroupTermCollector;
 import se.uu.ub.cora.data.DataGroup;
+import se.uu.ub.cora.data.DataRecord;
 import se.uu.ub.cora.data.DataRecordGroup;
 import se.uu.ub.cora.data.DataRecordLink;
 import se.uu.ub.cora.httphandler.HttpHandler;
 import se.uu.ub.cora.httphandler.HttpHandlerFactory;
 import se.uu.ub.cora.search.RecordIndexer;
+import se.uu.ub.cora.spider.binary.Uploader;
 import se.uu.ub.cora.spider.dependency.SpiderDependencyProvider;
+import se.uu.ub.cora.spider.dependency.SpiderInstanceProvider;
 import se.uu.ub.cora.storage.RecordStorage;
 import se.uu.ub.cora.storage.StorageReadResult;
 
@@ -106,6 +110,24 @@ public class MigrateBinaryRunner implements BatchRunner, Runnable {
 	private void migrateBinaryForFile(DataGroup file) {
 		String url = constructBinaryUrlFromUrlTemplateAndFile(file);
 		HttpHandler httpHandler = httpHandlerFactory.factor(url);
+		InputStream responseBinary = httpHandler.getResponseBinary();
+		//
+		Uploader uploader = SpiderInstanceProvider.getUploader();
+
+		DataRecord binaryDR = uploader.internalUpload(migrateInfo.userId, "binary", String.valueOf(0),
+				responseBinary, "master");
+
+		// migrateInfo.numberOfProcessedRecords++;
+		// migrateInfo.numberOfMigratedBinaries++;
+		//
+		// DataRecordGroup binaryRG = binaryDR.getDataRecordGroup();
+		// DataGroup masterG = binaryRG.getFirstGroupWithNameInData("master");
+		//
+		// String fileSizeS = masterG.getFirstAtomicValueWithNameInData("fileSize");
+		// BigDecimal binaryAmountB = new BigDecimal(fileSizeS);
+		// BigDecimal binaryAmountMB = binaryAmountB.divide(new BigDecimal("1048576"), 2,
+		// RoundingMode.HALF_UP);
+		// migrateInfo.amountOfMigratedData = migrateInfo.amountOfMigratedData.add(binaryAmountMB);
 	}
 
 	private String constructBinaryUrlFromUrlTemplateAndFile(DataGroup file) {
