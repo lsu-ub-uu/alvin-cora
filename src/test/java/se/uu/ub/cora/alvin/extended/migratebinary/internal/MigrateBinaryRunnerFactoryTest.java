@@ -47,7 +47,8 @@ public class MigrateBinaryRunnerFactoryTest {
 		setUpDataProvider();
 		setUpDependencyProvider();
 		userId = "someUserId";
-		migrateInfo = new MigrateBinaryInfo("someRecordType", List.of("23", "45"), userId);
+		migrateInfo = new MigrateBinaryInfo("someRecordType", List.of("23", "45"), userId,
+				"someBinaryUrlTemplate");
 		factory = new MigrateBinaryRunnerFactoryImp(dependencyProvider);
 	}
 

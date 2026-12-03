@@ -48,8 +48,9 @@ public class MigrateExtendedFunctionality implements ExtendedFunctionality {
 		DataRecordGroup dataRecordGroup = data.dataRecordGroup;
 
 		List<String> recordIds = (List<String>) data.dataSharer.get("MigrateBinary_recordIds");
+		String binaryUrlTemplate = (String) data.dataSharer.get("MigrateBinary_binaryUrlTemplate");
 		String userId = data.user.id;
-		return new MigrateBinaryInfo(dataRecordGroup.getId(), recordIds, userId);
+		return new MigrateBinaryInfo(dataRecordGroup.getId(), recordIds, userId, binaryUrlTemplate);
 	}
 
 	public SpiderDependencyProvider onlyForTestGetDependencyProvider() {

@@ -42,6 +42,7 @@
 		<json.version>3.11.0</json.version>
 		<initialize.version>1.8.0</initialize.version>
 		<spider.version>10.16-SNAPSHOT</spider.version>
+		<spider-spies.version>2.2.0</spider-spies.version>
 		<recordLock.version>1.1.0</recordLock.version>
 		<therest.version>13.8.0</therest.version>
 		<beefeater.version>4.0.0</beefeater.version>
@@ -124,6 +125,11 @@
 			<groupId>se.uu.ub.cora</groupId>
 			<artifactId>spider</artifactId>
 			<version>${spider.version}</version>
+		</dependency>
+		<dependency>
+			<groupId>se.uu.ub.cora</groupId>
+			<artifactId>spider-spies</artifactId>
+			<version>${spider-spies.version}</version>
 		</dependency>
 		<dependency>
 			<groupId>se.uu.ub.cora</groupId>

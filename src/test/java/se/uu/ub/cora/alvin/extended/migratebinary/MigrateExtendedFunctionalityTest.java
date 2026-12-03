@@ -73,6 +73,7 @@ public class MigrateExtendedFunctionalityTest {
 		dataRecordGroup.MRV.setSpecificReturnValuesSupplier("getId", () -> "someRecordId");
 
 		data.dataSharer.put("MigrateBinary_recordIds", List.of("1", "2"));
+		data.dataSharer.put("MigrateBinary_binaryUrlTemplate", "someBinaryUrlTemplate");
 	}
 
 	@Test
@@ -91,6 +92,7 @@ public class MigrateExtendedFunctionalityTest {
 		assertEquals(migrateInfo.batchRecordId, "someRecordId");
 		assertEquals(migrateInfo.totalNumberToProcess, 2);
 		assertEquals(migrateInfo.userId, "someUserId");
+		assertEquals(migrateInfo.binaryUrlTemplate, "someBinaryUrlTemplate");
 	}
 
 	@Test

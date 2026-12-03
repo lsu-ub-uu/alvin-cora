@@ -67,71 +67,94 @@ public class MigrateBinaryRunner implements BatchRunner, Runnable {
 		recordStorage = dependencyProvider.getRecordStorage();
 
 		for (String recordId : migrateInfo.recordIds) {
-			try {
-				DataRecordGroup dataRecordGroup = recordStorage.read("alvin-record", recordId);
-				DataGroup fileSection = dataRecordGroup.getFirstGroupWithNameInData("fileSection");
-				List<DataGroup> fileGroups = fileSection.getAllGroupsWithNameInData("fileGroup");
-				DataGroup fileGroup = fileGroups.get(0);
-				List<DataGroup> files = fileGroup.getAllGroupsWithNameInData("file");
-				DataGroup file = files.get(0);
-				DataRecordLink fileLocation = file.getFirstChildOfTypeAndName(DataRecordLink.class,
-						"fileLocation");
-				String fileLocationLink = fileLocation.getLinkedRecordId();
-
-				fileLocationLink.indexOf("alvin-record_");
-
-				String url = migrateInfo.binaryUrlTemplate.replaceAll("#RECORDID#",
-						fileLocation.getLinkedRecordId());
-				url = url.replaceAll("#BINARYID#", "");
-				HttpHandler httpHandler = httpHandlerFactory.factor(url);
-			} catch (Exception e) {
-				// Error error = new Error("MigrateBinaryRunner", e.getMessage());
-				Error error = new Error(recordId, e.getMessage());
-				migrateInfo.errors.add(error);
-			}
-			migrateInfo.numberOfMigratedBinaries++;
-			migrateInfo.numberOfProcessedRecords++;
-			storeMigrateBinary();
+			migrateBinariesFromRecordId(recordId);
 		}
-
-		// DataRecordGroup dataRecordGroup = recordStorage.read("", "2");
-		// räv+vill du läsa
-		// List<String> urls = List.of(
-		// "https://www.alvin-portal.org/alvin/attachment/download/alvin-record:95599/ATTACHMENT-0001",
-		// "https://www.alvin-portal.org/alvin/attachment/download/alvin-record:631044/ATTACHMENT-0001");
-		// int i = 6;
-		// for (String url : urls) {
-		// HttpHandler httpHandler = httpHandlerFactory.factor(url);
-		// InputStream responseBinary = httpHandler.getResponseBinary();
-		//
-		// Uploader uploader = SpiderInstanceProvider.getUploader();
-		//
-		// DataRecord binaryDR = uploader.uploadSpike(migrateInfo.userId, "binary",
-		// String.valueOf(i), responseBinary, "master");
-		//
-		// migrateInfo.numberOfProcessedRecords++;
-		// migrateInfo.numberOfMigratedBinaries++;
-		//
-		// DataRecordGroup binaryRG = binaryDR.getDataRecordGroup();
-		// DataGroup masterG = binaryRG.getFirstGroupWithNameInData("master");
-		//
-		// String fileSizeS = masterG.getFirstAtomicValueWithNameInData("fileSize");
-		// BigDecimal binaryAmountB = new BigDecimal(fileSizeS);
-		// BigDecimal binaryAmountMB = binaryAmountB.divide(new BigDecimal("1048576"), 2,
-		// RoundingMode.HALF_UP);
-		// migrateInfo.amountOfMigratedData = migrateInfo.amountOfMigratedData.add(binaryAmountMB);
-		// Instant end = Instant.now();
-		// long seconds = ChronoUnit.SECONDS.between(start, end);
-		//
-		// BigDecimal mbSec = binaryAmountMB.divide(new BigDecimal(seconds), 2,
-		// RoundingMode.HALF_UP);
-		// migrateInfo.mbSec = mbSec;
-		// i++;
-		// }
-		// migrateInfo.status = "finished";
-		// storeMigrateBinary();
 	}
 
+	private void migrateBinariesFromRecordId(String recordId) {
+		try {
+			tryToMigrateBinariesFromRecordId(recordId);
+		} catch (Exception e) {
+			Error error = new Error(recordId, e.getMessage());
+			migrateInfo.errors.add(error);
+		}
+		migrateInfo.numberOfMigratedBinaries++;
+		migrateInfo.numberOfProcessedRecords++;
+		storeMigrateBinary();
+	}
+
+	private void tryToMigrateBinariesFromRecordId(String recordId) {
+		List<DataGroup> fileGroups = getFileGroupsForRecordIdFromStorage(recordId);
+		for (DataGroup fileGroup : fileGroups) {
+			migrateBinariesForFileGroup(fileGroup);
+		}
+	}
+
+	private List<DataGroup> getFileGroupsForRecordIdFromStorage(String recordId) {
+		DataRecordGroup dataRecordGroup = recordStorage.read("alvin-record", recordId);
+		DataGroup fileSection = dataRecordGroup.getFirstGroupWithNameInData("fileSection");
+		return fileSection.getAllGroupsWithNameInData("fileGroup");
+	}
+
+	private void migrateBinariesForFileGroup(DataGroup fileGroup) {
+		List<DataGroup> files = fileGroup.getAllGroupsWithNameInData("file");
+		for (DataGroup file : files) {
+			migrateBinaryForFile(file);
+		}
+	}
+
+	private void migrateBinaryForFile(DataGroup file) {
+		String url = constructBinaryUrlFromUrlTemplateAndFile(file);
+		HttpHandler httpHandler = httpHandlerFactory.factor(url);
+	}
+
+	private String constructBinaryUrlFromUrlTemplateAndFile(DataGroup file) {
+		DataRecordLink fileLocation = file.getFirstChildOfTypeAndName(DataRecordLink.class,
+				"fileLocation");
+		String fileLocationLink = fileLocation.getLinkedRecordId();
+		String extractedId = fileLocationLink.replaceAll("alvin-record_(.+)-(.+)", "$1");
+		String fileName = fileLocationLink.replaceAll("alvin-record_(.+)-(.+)", "$2");
+		String url = migrateInfo.binaryUrlTemplate.replaceFirst("#RECORDID#", extractedId);
+		url = url.replaceFirst("#BINARYID#", fileName);
+		return url;
+	}
+
+	// DataRecordGroup dataRecordGroup = recordStorage.read("", "2");
+	// räv+vill du läsa
+	// List<String> urls = List.of(
+	// "https://www.alvin-portal.org/alvin/attachment/download/alvin-record:95599/ATTACHMENT-0001",
+	// "https://www.alvin-portal.org/alvin/attachment/download/alvin-record:631044/ATTACHMENT-0001");
+	// int i = 6;
+	// for (String url : urls) {
+	// HttpHandler httpHandler = httpHandlerFactory.factor(url);
+	// InputStream responseBinary = httpHandler.getResponseBinary();
+	//
+	// Uploader uploader = SpiderInstanceProvider.getUploader();
+	//
+	// DataRecord binaryDR = uploader.uploadSpike(migrateInfo.userId, "binary",
+	// String.valueOf(i), responseBinary, "master");
+	//
+	// migrateInfo.numberOfProcessedRecords++;
+	// migrateInfo.numberOfMigratedBinaries++;
+	//
+	// DataRecordGroup binaryRG = binaryDR.getDataRecordGroup();
+	// DataGroup masterG = binaryRG.getFirstGroupWithNameInData("master");
+	//
+	// String fileSizeS = masterG.getFirstAtomicValueWithNameInData("fileSize");
+	// BigDecimal binaryAmountB = new BigDecimal(fileSizeS);
+	// BigDecimal binaryAmountMB = binaryAmountB.divide(new BigDecimal("1048576"), 2,
+	// RoundingMode.HALF_UP);
+	// migrateInfo.amountOfMigratedData = migrateInfo.amountOfMigratedData.add(binaryAmountMB);
+	// Instant end = Instant.now();
+	// long seconds = ChronoUnit.SECONDS.between(start, end);
+	//
+	// BigDecimal mbSec = binaryAmountMB.divide(new BigDecimal(seconds), 2,
+	// RoundingMode.HALF_UP);
+	// migrateInfo.mbSec = mbSec;
+	// i++;
+	// }
+	// migrateInfo.status = "finished";
+	// storeMigrateBinary();
 	private void setNeededDependenciesInClass() {
 		recordStorage = dependencyProvider.getRecordStorage();
 		// recordTypeHandler =

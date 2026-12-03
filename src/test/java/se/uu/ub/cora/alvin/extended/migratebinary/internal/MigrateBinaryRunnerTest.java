@@ -18,6 +18,8 @@
  */
 package se.uu.ub.cora.alvin.extended.migratebinary.internal;
 
++
+
 import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertSame;
 import static org.testng.Assert.assertTrue;
@@ -37,7 +39,9 @@ import se.uu.ub.cora.data.spies.DataRecordLinkSpy;
 import se.uu.ub.cora.httphandler.spies.HttpHandlerFactorySpy;
 import se.uu.ub.cora.logger.LoggerProvider;
 import se.uu.ub.cora.logger.spies.LoggerFactorySpy;
+import se.uu.ub.cora.spider.dependency.SpiderInstanceProvider;
 import se.uu.ub.cora.spider.record.RecordNotFoundException;
+import se.uu.ub.cora.spider.spies.SpiderInstanceFactorySpy;
 import se.uu.ub.cora.storage.spies.RecordStorageSpy;
 
 public class MigrateBinaryRunnerTest {
@@ -50,9 +54,11 @@ public class MigrateBinaryRunnerTest {
 	private static final String STARTED = "started";
 	private static final int TOTAL_NUMBER_TO_PROCESS = 2;
 	private static final int INDEX_BATCH_SIZE = 1000;
-	private static final String BINARY_TEMPLATE_URL_ALVIN = "https://www.alvin-portal.org/alvin/attachment/download/alvin-record:#RECORDID#/#BINARYID#";
+	private static final String BINARY_TEMPLATE_URL_ALVIN = ""
+			+ "https://www.alvin-portal.org/alvin/attachment/download/alvin-record:#RECORDID#/#BINARYID#";
 
-	private static final String BINARY_TEMPLATE_URL_FEDORA = "http://localhost:8088/fedora/objects/alvin-record:#RECORDID#/datastreams/#BINARYID#/content";
+	private static final String BINARY_TEMPLATE_URL_FEDORA = ""
+			+ "http://localhost:8088/fedora/objects/alvin-record:#RECORDID#/datastreams/#BINARYID#/content";
 
 	private SpiderDependencyProviderSpy dependencyProvider;
 	// private Filter migrateBinaryFilter;
@@ -83,6 +89,8 @@ public class MigrateBinaryRunnerTest {
 	private void setUpProviders() {
 		LoggerFactorySpy loggerFactory = new LoggerFactorySpy();
 		LoggerProvider.setLoggerFactory(loggerFactory);
+
+		SpiderInstanceProvider.setSpiderInstanceFactory(new SpiderInstanceFactorySpy());
 	}
 
 	private void createDefaultParameters() {
@@ -106,7 +114,10 @@ public class MigrateBinaryRunnerTest {
 
 		DataRecordGroupSpy alvinRecord1 = createDataGroupWithFileSection(RECORD_ID_LINK1);
 		DataRecordGroupSpy alvinRecord2 = createDataGroupWithFileSection(RECORD_ID_LINK2);
-		recordStorage.MRV.setReturnValues("read", List.of(alvinRecord1, alvinRecord2));
+		recordStorage.MRV.setSpecificReturnValuesSupplier("read", () -> alvinRecord1, ALVIN_RECORD,
+				RECORD_ID_1);
+		recordStorage.MRV.setSpecificReturnValuesSupplier("read", () -> alvinRecord2, ALVIN_RECORD,
+				RECORD_ID_2);
 	}
 
 	private DataRecordGroupSpy createDataGroupWithFileSection(String recordId) {
@@ -122,16 +133,18 @@ public class MigrateBinaryRunnerTest {
 	private DataGroupSpy createFileSection(String recordId) {
 		DataGroupSpy fileSection = new DataGroupSpy();
 		DataGroupSpy fileGroup1 = createFileGroup(recordId, "FG1");
+		DataGroupSpy fileGroup2 = createFileGroup(recordId, "FG2");
 		fileSection.MRV.setSpecificReturnValuesSupplier("getAllGroupsWithNameInData",
-				() -> List.of(fileGroup1), "fileGroup");
+				() -> List.of(fileGroup1, fileGroup2), "fileGroup");
 		return fileSection;
 	}
 
 	private DataGroupSpy createFileGroup(String recordId, String fileGroupPrefix) {
 		DataGroupSpy fileGroup = new DataGroupSpy();
 		DataGroupSpy file = createFile(recordId, fileGroupPrefix, "FILE1");
+		DataGroupSpy file2 = createFile(recordId, fileGroupPrefix, "FILE2");
 		fileGroup.MRV.setSpecificReturnValuesSupplier("getAllGroupsWithNameInData",
-				() -> List.of(file), "file");
+				() -> List.of(file, file2), "file");
 		return fileGroup;
 	}
 
@@ -151,30 +164,6 @@ public class MigrateBinaryRunnerTest {
 				() -> "alvin-record_" + recordId + "-" + fileGroup + fileName);
 		return fileLocation;
 	}
-
-	// private StorageReadResult createSpiderReadResult() {
-	// StorageReadResult readResult = new StorageReadResult();
-	// readResult.start = start;
-	// readResult.totalNumberOfMatches = totalNumberOfMatches;
-	// if (numberToReturnForReadList > 0) {
-	// listOfDataRecordGroups = new ArrayList<>();
-	// addRecordsToList();
-	// }
-	// readResult.listOfDataRecordGroups = listOfDataRecordGroups;
-	// return readResult;
-	// }
-	//
-	// private void addRecordsToList() {
-	// int i = start;
-	// while (i < numberToReturnForReadList) {
-	// DataRecordGroupSpy dataRecordGroup = new DataRecordGroupSpy();
-	// String id = "someId" + i;
-	// dataRecordGroup.MRV.setDefaultReturnValuesSupplier("getType", () -> "dummyRecordType");
-	// dataRecordGroup.MRV.setDefaultReturnValuesSupplier("getId", () -> id);
-	// listOfDataRecordGroups.add(dataRecordGroup);
-	// i++;
-	// }
-	// }
 
 	@Test
 	public void testRecordsAreRead() {
@@ -232,18 +221,51 @@ public class MigrateBinaryRunnerTest {
 	}
 
 	@Test
-	public void testCreatedHttpHandler() {
+	public void testCreatedHttpHandlerWithCorrectUrlToGetBinary() {
 		batchRunner.run();
 
 		// String url1 = "https://www.alvin-portal.org/alvin/attachment/download/alvin-record:"
 		// + RECORD_ID_1 + "/FG1FILE1";
 		// String url2 = "https://www.alvin-portal.org/alvin/attachment/download/alvin-record:"
 		// + RECORD_ID_2 + "/FG1FILE1";
+		httpHandlerFactory.MCR.assertNumberOfCallsToMethod("factor", 8);
+		assertCreatedHttpHandlerForRecordIdAndFileId(RECORD_ID_LINK1, "FG1FILE1");
+		assertCreatedHttpHandlerForRecordIdAndFileId(RECORD_ID_LINK1, "FG1FILE2");
 
-		String url = migrateBinary.binaryUrlTemplate.replaceAll("#RECORDID#", RECORD_ID_LINK1);
-		url = url.replaceAll("#BINARYID#", "FG1FILE1");
-		httpHandlerFactory.MCR.assertParameters("factor", 0, url);
+		assertCreatedHttpHandlerForRecordIdAndFileId(RECORD_ID_LINK1, "FG2FILE1");
+		assertCreatedHttpHandlerForRecordIdAndFileId(RECORD_ID_LINK1, "FG2FILE2");
+
+		assertCreatedHttpHandlerForRecordIdAndFileId(RECORD_ID_LINK2, "FG1FILE1");
+		assertCreatedHttpHandlerForRecordIdAndFileId(RECORD_ID_LINK2, "FG1FILE2");
+
+		assertCreatedHttpHandlerForRecordIdAndFileId(RECORD_ID_LINK2, "FG2FILE1");
+		assertCreatedHttpHandlerForRecordIdAndFileId(RECORD_ID_LINK2, "FG2FILE2");
+	}
+
+	private void assertCreatedHttpHandlerForRecordIdAndFileId(String recordId, String fileId) {
+		String url = migrateBinary.binaryUrlTemplate.replaceAll("#RECORDID#", recordId);
+		url = url.replaceAll("#BINARYID#", fileId);
 		httpHandlerFactory.MCR.assertCalledParametersReturn("factor", url);
+	}
+
+	@Test
+	public void testResponseBinaryFromHttpHandlerPassedOnToUploader() {
+		batchRunner.run();
+		
+		httpHandlerFactory.MCR.assertNumberOfCallsToMethod("factor", 8);
+		var httpHandler = httpHandlerFactory.MCR.getReturnValue("factor", 0);
+		uploa
+		assertCreatedHttpHandlerForRecordIdAndFileId(RECORD_ID_LINK1, "FG1FILE1");
+		assertCreatedHttpHandlerForRecordIdAndFileId(RECORD_ID_LINK1, "FG1FILE2");
+		
+		assertCreatedHttpHandlerForRecordIdAndFileId(RECORD_ID_LINK1, "FG2FILE1");
+		assertCreatedHttpHandlerForRecordIdAndFileId(RECORD_ID_LINK1, "FG2FILE2");
+		
+		assertCreatedHttpHandlerForRecordIdAndFileId(RECORD_ID_LINK2, "FG1FILE1");
+		assertCreatedHttpHandlerForRecordIdAndFileId(RECORD_ID_LINK2, "FG1FILE2");
+		
+		assertCreatedHttpHandlerForRecordIdAndFileId(RECORD_ID_LINK2, "FG2FILE1");
+		assertCreatedHttpHandlerForRecordIdAndFileId(RECORD_ID_LINK2, "FG2FILE2");
 	}
 
 	@Test
@@ -256,188 +278,4 @@ public class MigrateBinaryRunnerTest {
 		assertSame(batchRunner.onlyForTestGetMigrateBinaryInfo(), migrateBinary);
 	}
 
-	// @Test
-	// public void testCorrectReadList() {
-	// batchRunner.run();
-	//
-	// recordStorage.MCR.assertParameters("readList", 0, "someRecordType", migrateBinaryFilter);
-	// recordStorage.MCR.assertNumberOfCallsToMethod("readList", 12);
-	//
-	// assertAllFiltersAreSentCorrectlyToReadList("readList");
-	// }
-
-	// class FilterRecorderRecordStorage extends RecordStorageSpy {
-	// List<Long> from = new ArrayList<>();
-	// List<Long> to = new ArrayList<>();
-	//
-	// public FilterRecorderRecordStorage() {
-	// super();
-	// MRV.setDefaultReturnValuesSupplier("readList", StorageReadResult::new);
-	// }
-	//
-	// @Override
-	// public StorageReadResult readList(String type, Filter filter) {
-	// from.add(filter.fromNo);
-	// to.add(filter.toNo);
-	// return (StorageReadResult) MCR.addCallAndReturnFromMRV("type", type, "filter", filter);
-	// };
-	// }
-
-	// private void assertAllFiltersAreSentCorrectlyToReadList(String methodName) {
-	// long from = 1;
-	// long toNo;
-	// for (int batchLoopNumber = 0; batchLoopNumber < 12; batchLoopNumber++) {
-	// toNo = from + INDEX_BATCH_SIZE - 1;
-	// if (batchLoopNumber == lastLoopBeforeEnd) {
-	// toNo = migrateBinary.totalNumberToProcess;
-	// }
-	// assertCorrectFilterForOneLoopInBatch(from, toNo, batchLoopNumber, methodName);
-	// from = from + INDEX_BATCH_SIZE;
-	// }
-	// }
-
-	// private void assertCorrectFilterForOneLoopInBatch(long from, long to, int batchLoopNumber,
-	// String methodName) {
-	// assertEquals(recordStorage.from.get(batchLoopNumber), from);
-	// assertEquals(recordStorage.to.get(batchLoopNumber), to);
-	// }
-
-	@Test
-	public void testCorrectCallForRecordTypeWhenRun() {
-		// batchRunner.run();
-		//
-		// dependencyProvider.MCR.assertParameter("getRecordTypeHandler", 0, "recordTypeId",
-		// migrateBinary.batchRecordId);
-	}
-
-	@Test
-	public void testCorrectCallForTermCollectorWhenRun() {
-		// batchRunner.run();
-		//
-		// String definitionId = (String) recordTypeHandlerSpy.MCR.getReturnValue("getDefinitionId",
-		// 0);
-		// StorageReadResult srr1 = (StorageReadResult) recordStorage.MCR.getReturnValue("readList",
-		// 0);
-		// List<DataRecordGroup> firstList = srr1.listOfDataRecordGroups;
-		// termCollector.MCR.assertParameters("collectTerms", 0, definitionId, firstList.get(0));
-		// termCollector.MCR.assertParameters("collectTerms", 1, definitionId, firstList.get(1));
-		//
-		// int numOfBatchesTimesTwoWhichIsReturned = 24;
-		// termCollector.MCR.assertNumberOfCallsToMethod("collectTerms",
-		// numOfBatchesTimesTwoWhichIsReturned);
-	}
-
-	@Test
-	public void testCorrectCallToIndexPerBatch() {
-		// batchRunner.run();
-		//
-		// termCollector.MCR.assertNumberOfCallsToMethod("collectTerms", 24);
-		// recordIndexer.MCR.assertNumberOfCallsToMethod("indexDataWithoutExplicitCommit", 24);
-		// int indexDataCall = 0;
-		// for (int i = 0; i < 12; i++) {
-		// assertCorrectParametersSentToIndex(recordTypeHandlerSpy, i, indexDataCall, 0);
-		// indexDataCall++;
-		// assertCorrectParametersSentToIndex(recordTypeHandlerSpy, i, indexDataCall, 1);
-		// indexDataCall++;
-		// }
-	}
-
-	// private void assertCorrectParametersSentToIndex(RecordTypeHandlerOldSpy recordTypeHandler,
-	// int parameterIndex, int indexDataCall, int indexInReturnedList) {
-	// StorageReadResult storageReadResult = (StorageReadResult) recordStorage.MCR
-	// .getReturnValue("readList", parameterIndex);
-	// CollectTerms collectTerms = (CollectTerms) termCollector.MCR.getReturnValue("collectTerms",
-	// indexDataCall);
-	// recordIndexer.MCR.assertParameters("indexDataWithoutExplicitCommit", indexDataCall,
-	// "dummyRecordType", "someId" + indexInReturnedList, collectTerms.indexTerms,
-	// storageReadResult.listOfDataRecordGroups.get(indexInReturnedList));
-	// }
-
-	@Test
-	public void testCorrectCallToMigrateBinaryStorer() {
-		// migrateBinary.numberOfProcessedRecords = 3;
-		// batchRunner.run();
-		//
-		// storerSpy.MCR.assertNumberOfCallsToMethod("store", 13);
-		//
-		// long expectedNumberOfIndexedReturnedFromSpy = 2;
-		// for (int i = 0; i < 12; i++) {
-		// storerSpy.MCR.assertParameter("store", i, "migrateBinary.numberOfProcessedRecords",
-		// expectedNumberOfIndexedReturnedFromSpy);
-		// expectedNumberOfIndexedReturnedFromSpy += 2;
-		// }
-	}
-
-	@Test
-	public void testErrorIsStoredInMigrateBinary() {
-		// recordIndexer.throwErrorOnEvenCalls = true;
-		// batchRunner.run();
-		//
-		// for (int i = 0; i < 12; i++) {
-		// List<Error> errors = (List<Error>) storerSpy.MCR
-		// .getParameterForMethodAndCallNumberAndParameter("store", i,
-		// "migrateBinary.errors");
-		// assertEquals(errors.size(), 1);
-		// assertEquals(errors.get(0).recordId, "someId1");
-		// assertEquals(errors.get(0).message, "Some error from spy");
-		//
-		// }
-		//
-		// List<Error> errors = (List<Error>) storerSpy.MCR
-		// .getParameterForMethodAndCallNumberAndParameter("store", 12,
-		// "migrateBinary.errors");
-		// assertEquals(errors.size(), 0);
-	}
-
-	@Test
-	public void testUnexpectedError() {
-		// recordStorage.MRV.setAlwaysThrowException("readList",
-		// new RuntimeException("readList failed"));
-		//
-		// batchRunner.run();
-		//
-		// MigrateBinaryInfo migrateBinary = (MigrateBinaryInfo) storerSpy.MCR
-		// .getParameterForMethodAndCallNumberAndParameter("store", 0, "migrateBinary");
-		// List<Error> errors = migrateBinary.errors;
-		// assertEquals(errors.size(), 1);
-		// assertEquals(errors.get(0).recordId, "MigrateBinaryRunner");
-		// assertEquals(errors.get(0).message, "readList failed");
-		// assertEquals(migrateBinary.status, FINISHED);
-	}
-
-	@Test
-	public void testStatusInMigrateBinary() {
-		// numberToReturnForReadList = 2;
-		//
-		// batchRunner.run();
-		//
-		// storerSpy.MCR.assertNumberOfCallsToMethod("store", 13);
-		// storerSpy.MCR.assertParameter("store", 0, "migrateBinary.status", STARTED);
-		// storerSpy.MCR.assertParameter("store", 0, "migrateBinary.numberOfProcessedRecords", 2L);
-		//
-		// storerSpy.MCR.assertParameter("store", 10, "migrateBinary.status", STARTED);
-		// storerSpy.MCR.assertParameter("store", 10, "migrateBinary.numberOfProcessedRecords",
-		// 22L);
-		//
-		// storerSpy.MCR.assertParameter("store", 11, "migrateBinary.status", STARTED);
-		// storerSpy.MCR.assertParameter("store", 11, "migrateBinary.numberOfProcessedRecords",
-		// 24L);
-		//
-		// storerSpy.MCR.assertParameter("store", 12, "migrateBinary.status", FINISHED);
-		// storerSpy.MCR.assertParameter("store", 12, "migrateBinary.numberOfProcessedRecords",
-		// 24L);
-	}
-
-	@Test
-	public void testCorrectToInFilterWhenSmallerThanDefaultTen() {
-		// migrateBinary.totalNumberToProcess = 4;
-		// batchRunner = new MigrateBinaryRunner(dependencyProvider, storerSpy, migrateBinary);
-		//
-		// batchRunner.run();
-		//
-		// Map<String, Object> parameters = recordStorage.MCR
-		// .getParametersForMethodAndCallNumber("readList", 0);
-		// Filter filter = (Filter) parameters.get("filter");
-		// assertEquals(filter.toNo, 4);
-	}
 }

@@ -78,7 +78,7 @@ public class DataRecordGroupHandlerForMigrateBinaryTest {
 
 	private MigrateBinaryInfo createMigrateBinary() {
 		MigrateBinaryInfo newMigrateBinary = new MigrateBinaryInfo(SOME_MIGRATE_BINARY_RECORD_ID,
-				recordIds, "someUserId");
+				recordIds, "someUserId", "someBinaryUrlTemplate");
 		newMigrateBinary.mbSec = new BigDecimal(77);
 		createAndAddErrors(newMigrateBinary);
 		return newMigrateBinary;

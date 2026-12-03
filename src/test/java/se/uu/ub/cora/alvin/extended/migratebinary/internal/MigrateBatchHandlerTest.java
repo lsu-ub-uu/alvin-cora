@@ -43,7 +43,7 @@ public class MigrateBatchHandlerTest {
 	@Test
 	public void testInit() throws InterruptedException {
 		MigrateBinaryInfo migrateInfo = new MigrateBinaryInfo("someRecordId", List.of("3423"),
-				"someUserId");
+				"someUserId", "someBinaryUrlTemplate");
 
 		batchHandler.runMigrateBinary(migrateInfo);
 

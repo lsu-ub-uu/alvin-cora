@@ -77,6 +77,8 @@ public class CompleteMigrateBinaryExtendedFunctionalityTest {
 		List<DataAtomic> recordIds = List.of(atomic1, atomic2);
 		dataRecordGroup.MRV.setSpecificReturnValuesSupplier("getAllDataAtomicsWithNameInData",
 				() -> recordIds, "recordId");
+		dataRecordGroup.MRV.setSpecificReturnValuesSupplier("getFirstAtomicValueWithNameInData",
+				() -> "someBinaryUrlTemplate", "binaryUrlTemplate");
 	}
 
 	@Test
@@ -90,6 +92,8 @@ public class CompleteMigrateBinaryExtendedFunctionalityTest {
 		extFunc.useExtendedFunctionality(data);
 
 		assertTotalNoOfMatches();
+		assertEquals(data.dataSharer.get("MigrateBinary_binaryUrlTemplate"),
+				"someBinaryUrlTemplate");
 	}
 
 	private void assertTotalNoOfMatches() {

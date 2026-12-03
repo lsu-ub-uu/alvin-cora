@@ -39,7 +39,9 @@ public class CompleteMigrateBinaryExtendedFunctionality implements ExtendedFunct
 	public void useExtendedFunctionality(ExtendedFunctionalityData data) {
 		DataRecordGroup dataRecordGroup = data.dataRecordGroup;
 		handleTotalRecords(data, dataRecordGroup);
-
+		String binaryUrlTemplate = dataRecordGroup
+				.getFirstAtomicValueWithNameInData("binaryUrlTemplate");
+		data.dataSharer.put("MigrateBinary_binaryUrlTemplate", binaryUrlTemplate);
 		setDefaults(dataRecordGroup);
 	}
 
