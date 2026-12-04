@@ -277,7 +277,6 @@ public class MigrateBinaryRunnerTest {
 				getExpectedMiBSec(1, amountMiBSecondUpdate));
 
 		storerSpy.MCR.assertParameterAsEqual("store", 2, "migrateBinary.status", "finished");
-
 	}
 
 	private BigDecimal getExpectedMiBSec(int timerCallNo, BigDecimal amountMiBFirstUpdate) {

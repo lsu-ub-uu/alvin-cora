@@ -43,7 +43,7 @@ public class MigrateBinaryRunner implements BatchRunner, Runnable {
 	private RecordStorage recordStorage;
 	private MigrateBinaryStorer storer;
 	private HttpHandlerFactory httpHandlerFactory;
-	private int amountSizeForRecord = 0;
+	private int amountSizeForJob = 0;
 	private TimeDifference timeDifference;
 
 	public MigrateBinaryRunner(SpiderDependencyProvider dependencyProvider,
@@ -76,7 +76,7 @@ public class MigrateBinaryRunner implements BatchRunner, Runnable {
 			migrateInfo.errors.add(error);
 		}
 
-		migrateInfo.amountOfMigratedData = convertBytestoMiB(amountSizeForRecord);
+		migrateInfo.amountOfMigratedData = convertBytestoMiB(amountSizeForJob);
 		migrateInfo.mbSec = toMiBpSec(migrateInfo.amountOfMigratedData);
 		migrateInfo.numberOfProcessedRecords++;
 		storeMigrateBinary();
@@ -98,7 +98,7 @@ public class MigrateBinaryRunner implements BatchRunner, Runnable {
 	private void migrateBinariesForFileGroup(DataGroup fileGroup) {
 		List<DataGroup> files = fileGroup.getAllGroupsWithNameInData("file");
 		for (DataGroup file : files) {
-			amountSizeForRecord += migrateBinaryForFile(file);
+			amountSizeForJob += migrateBinaryForFile(file);
 		}
 	}
 
