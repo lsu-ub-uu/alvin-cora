@@ -19,6 +19,8 @@
 package se.uu.ub.cora.alvin.extended.migratebinary.internal;
 
 import java.io.InputStream;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -76,22 +78,27 @@ public class MigrateBinaryRunner implements BatchRunner, Runnable {
 	}
 
 	private void migrateBinariesFromRecordId(String recordId) {
+		int amountSizeForRecord = 0;
 		try {
-			tryToMigrateBinariesFromRecordId(recordId);
+			amountSizeForRecord += tryToMigrateBinariesFromRecordId(recordId);
 		} catch (Exception e) {
 			Error error = new Error(recordId, e.getMessage());
 			migrateInfo.errors.add(error);
 		}
-		migrateInfo.numberOfMigratedBinaries++;
+		BigDecimal totalSizeOfBinariesInMB = convertBtoMB(amountSizeForRecord);
+		migrateInfo.amountOfMigratedData = migrateInfo.amountOfMigratedData
+				.add(totalSizeOfBinariesInMB);
 		migrateInfo.numberOfProcessedRecords++;
 		storeMigrateBinary();
 	}
 
-	private void tryToMigrateBinariesFromRecordId(String recordId) {
+	private int tryToMigrateBinariesFromRecordId(String recordId) {
 		List<DataGroup> fileGroups = getFileGroupsForRecordIdFromStorage(recordId);
+		int amountSizeForRecord = 0;
 		for (DataGroup fileGroup : fileGroups) {
-			migrateBinariesForFileGroup(fileGroup);
+			amountSizeForRecord += migrateBinariesForFileGroup(fileGroup);
 		}
+		return amountSizeForRecord;
 	}
 
 	private List<DataGroup> getFileGroupsForRecordIdFromStorage(String recordId) {
@@ -100,45 +107,56 @@ public class MigrateBinaryRunner implements BatchRunner, Runnable {
 		return fileSection.getAllGroupsWithNameInData("fileGroup");
 	}
 
-	private void migrateBinariesForFileGroup(DataGroup fileGroup) {
+	private int migrateBinariesForFileGroup(DataGroup fileGroup) {
 		List<DataGroup> files = fileGroup.getAllGroupsWithNameInData("file");
+		int amountSizeForRecord = 0;
 		for (DataGroup file : files) {
-			migrateBinaryForFile(file);
+			amountSizeForRecord += migrateBinaryForFile(file);
 		}
+		// BigDecimal totalSizeOfBinariesInMB = convertBtoMB(amountSizeForRecord);
+		// migrateInfo.amountOfMigratedData = migrateInfo.amountOfMigratedData
+		// .add(totalSizeOfBinariesInMB);
+		return amountSizeForRecord;
 	}
 
-	private void migrateBinaryForFile(DataGroup file) {
-		String url = constructBinaryUrlFromUrlTemplateAndFile(file);
+	private BigDecimal convertBtoMB(int amountSizeForRecord) {
+		BigDecimal binaryAmountB = new BigDecimal(amountSizeForRecord);
+		return binaryAmountB.divide(new BigDecimal("1048576"), 2, RoundingMode.HALF_UP);
+	}
+
+	private int migrateBinaryForFile(DataGroup file) {
+		String binaryId = getBinaryId(file);
+		String url = constructBinaryUrlFromUrlTemplateAndFile(binaryId);
 		HttpHandler httpHandler = httpHandlerFactory.factor(url);
 		InputStream responseBinary = httpHandler.getResponseBinary();
-		//
 		Uploader uploader = SpiderInstanceProvider.getUploader();
 
-		DataRecord binaryDR = uploader.internalUpload(migrateInfo.userId, "binary", String.valueOf(0),
+		DataRecord binaryDR = uploader.internalUpload(migrateInfo.userId, "binary", binaryId,
 				responseBinary, "master");
 
 		// migrateInfo.numberOfProcessedRecords++;
-		// migrateInfo.numberOfMigratedBinaries++;
+		migrateInfo.numberOfMigratedBinaries++;
 		//
-		// DataRecordGroup binaryRG = binaryDR.getDataRecordGroup();
-		// DataGroup masterG = binaryRG.getFirstGroupWithNameInData("master");
+		DataRecordGroup binaryRG = binaryDR.getDataRecordGroup();
+		DataGroup masterG = binaryRG.getFirstGroupWithNameInData("master");
 		//
-		// String fileSizeS = masterG.getFirstAtomicValueWithNameInData("fileSize");
-		// BigDecimal binaryAmountB = new BigDecimal(fileSizeS);
-		// BigDecimal binaryAmountMB = binaryAmountB.divide(new BigDecimal("1048576"), 2,
-		// RoundingMode.HALF_UP);
-		// migrateInfo.amountOfMigratedData = migrateInfo.amountOfMigratedData.add(binaryAmountMB);
+		String fileSizeBinary = masterG.getFirstAtomicValueWithNameInData("fileSize");
+		return Integer.valueOf(fileSizeBinary);
 	}
 
-	private String constructBinaryUrlFromUrlTemplateAndFile(DataGroup file) {
-		DataRecordLink fileLocation = file.getFirstChildOfTypeAndName(DataRecordLink.class,
-				"fileLocation");
-		String fileLocationLink = fileLocation.getLinkedRecordId();
-		String extractedId = fileLocationLink.replaceAll("alvin-record_(.+)-(.+)", "$1");
-		String fileName = fileLocationLink.replaceAll("alvin-record_(.+)-(.+)", "$2");
+	private String constructBinaryUrlFromUrlTemplateAndFile(String binaryId) {
+		String extractedId = binaryId.replaceAll("alvin-record_(.+)-(.+)", "$1");
+		String fileName = binaryId.replaceAll("alvin-record_(.+)-(.+)", "$2");
 		String url = migrateInfo.binaryUrlTemplate.replaceFirst("#RECORDID#", extractedId);
 		url = url.replaceFirst("#BINARYID#", fileName);
 		return url;
+	}
+
+	private String getBinaryId(DataGroup file) {
+		DataRecordLink fileLocation = file.getFirstChildOfTypeAndName(DataRecordLink.class,
+				"fileLocation");
+		String fileLocationLink = fileLocation.getLinkedRecordId();
+		return fileLocationLink;
 	}
 
 	// DataRecordGroup dataRecordGroup = recordStorage.read("", "2");
