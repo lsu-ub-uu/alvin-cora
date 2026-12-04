@@ -1,5 +1,5 @@
 /*
- * Copyright 2021, 2024 Uppsala University Library
+ * Copyright 2021, 2024, 2026 Uppsala University Library
  *
  * This file is part of Cora.
  *
@@ -50,6 +50,7 @@ import se.uu.ub.cora.spider.spies.UploaderSpy;
 import se.uu.ub.cora.storage.spies.RecordStorageSpy;
 
 public class MigrateBinaryRunnerTest {
+	private static final String BINARY_FILE_SIZE = "12345678";
 	private static final String ALVIN_RECORD = "alvin-record";
 	private static final String RECORD_ID_LINK1 = "7987";
 	private static final String RECORD_ID_LINK2 = "6666";
@@ -59,6 +60,7 @@ public class MigrateBinaryRunnerTest {
 	private static final String STARTED = "started";
 	private static final int TOTAL_NUMBER_TO_PROCESS = 2;
 	private static final int INDEX_BATCH_SIZE = 1000;
+	private static final BigDecimal BYTES_PER_MEBIBYTE = new BigDecimal("1048576");
 	private static final String BINARY_TEMPLATE_URL_ALVIN = ""
 			+ "https://www.alvin-portal.org/alvin/attachment/download/alvin-record:#RECORDID#/#BINARYID#";
 
@@ -80,6 +82,7 @@ public class MigrateBinaryRunnerTest {
 	// private RecordTypeHandlerSpy recordTypeHandlerSpy;
 	private HttpHandlerFactorySpy httpHandlerFactory;
 	private SpiderInstanceFactorySpy spiderInstanceFactorySpy;
+	private TimeDifferenceSpy timeDifference;
 
 	@BeforeMethod
 	public void setUp() {
@@ -87,11 +90,13 @@ public class MigrateBinaryRunnerTest {
 		createDefaultParameters();
 		setUpSpies();
 		storerSpy = new MigrateBinaryStorerSpy();
+		setUpUploader();
+		timeDifference = new TimeDifferenceSpy();
+		timeDifference.MRV.setReturnValues("getMillisSinceStart", List.of(123456L, 666666L));
 		batchRunner = new MigrateBinaryRunner(dependencyProvider, storerSpy, httpHandlerFactory,
-				migrateBinary);
+				timeDifference, migrateBinary);
 		// lastLoopBeforeEnd = (migrateBinary.totalNumberToProcess / INDEX_BATCH_SIZE);
 
-		setUpUploader();
 	}
 
 	private void setUpUploader() {
@@ -117,7 +122,7 @@ public class MigrateBinaryRunnerTest {
 					() -> masterGroup, "master");
 
 			masterGroup.MRV.setSpecificReturnValuesSupplier("getFirstAtomicValueWithNameInData",
-					() -> "12345678", "fileSize");
+					() -> BINARY_FILE_SIZE, "fileSize");
 			return binaryRecord;
 		}
 
@@ -244,36 +249,47 @@ public class MigrateBinaryRunnerTest {
 	public void testMigrateInfoIsUpdated() {
 		batchRunner.run();
 
-		storerSpy.MCR.assertNumberOfCallsToMethod("store", 2);
+		timeDifference.MCR.assertMethodWasCalled("startTimer");
+
+		storerSpy.MCR.assertNumberOfCallsToMethod("store", 3);
+
 		storerSpy.MCR.assertParameterAsEqual("store", 0, "migrateBinary.status", "started");
 		storerSpy.MCR.assertParameterAsEqual("store", 0, "migrateBinary.numberOfProcessedRecords",
 				1);
 		storerSpy.MCR.assertParameterAsEqual("store", 0, "migrateBinary.numberOfMigratedBinaries",
 				4);
+		int fileSize = Integer.parseInt(BINARY_FILE_SIZE);
+		BigDecimal amountMiBFirstUpdate = convertBytesToMiB(4 * fileSize);
+		storerSpy.MCR.assertParameterAsEqual("store", 0, "migrateBinary.amountOfMigratedData",
+				amountMiBFirstUpdate);
+		storerSpy.MCR.assertParameterAsEqual("store", 0, "migrateBinary.mbSec",
+				getExpectedMiBSec(0, amountMiBFirstUpdate));
 
 		storerSpy.MCR.assertParameterAsEqual("store", 1, "migrateBinary.status", "started");
 		storerSpy.MCR.assertParameterAsEqual("store", 1, "migrateBinary.numberOfProcessedRecords",
 				2);
 		storerSpy.MCR.assertParameterAsEqual("store", 1, "migrateBinary.numberOfMigratedBinaries",
 				8);
-
-		int fileSize = Integer.valueOf("12345678");
-		int fourTime = fileSize * 4;
-		BigDecimal binaryAmountB = new BigDecimal(fourTime);
-		BigDecimal binaryAmountMB = binaryAmountB.divide(new BigDecimal("1048576"), 2,
-				RoundingMode.HALF_UP);
-		// TODO: test the rest
-		storerSpy.MCR.assertParameterAsEqual("store", 0, "migrateBinary.amountOfMigratedData",
-				binaryAmountMB);
+		BigDecimal amountMiBSecondUpdate = convertBytesToMiB(8 * fileSize);
 		storerSpy.MCR.assertParameterAsEqual("store", 1, "migrateBinary.amountOfMigratedData",
-				binaryAmountMB.add(binaryAmountMB));
-		// storerSpy.MCR.assertParameterAsEqual("store", 0, "migrateBinary.mbSec",
-		// 1);
+				amountMiBSecondUpdate);
+		storerSpy.MCR.assertParameterAsEqual("store", 1, "migrateBinary.mbSec",
+				getExpectedMiBSec(1, amountMiBSecondUpdate));
 
-		// storerSpy.MCR.assertParameterAsEqual("store", 0, "migrateBinaryInfo", migrateBinary);
-		// recordStorage.MCR.assertNumberOfCallsToMethod("read", 2);
-		// recordStorage.MCR.assertCalledParameters("read", ALVIN_RECORD, RECORD_ID_1);
-		// recordStorage.MCR.assertCalledParameters("read", ALVIN_RECORD, RECORD_ID_2);
+		storerSpy.MCR.assertParameterAsEqual("store", 2, "migrateBinary.status", "finished");
+
+	}
+
+	private BigDecimal getExpectedMiBSec(int timerCallNo, BigDecimal amountMiBFirstUpdate) {
+		long partialTime = (long) timeDifference.MCR.getReturnValue("getMillisSinceStart",
+				timerCallNo);
+		double seconds = partialTime / 1000;
+		return amountMiBFirstUpdate.divide(BigDecimal.valueOf(seconds), 2, RoundingMode.HALF_UP);
+	}
+
+	private BigDecimal convertBytesToMiB(int fourTime) {
+		BigDecimal binaryAmountB = new BigDecimal(fourTime);
+		return binaryAmountB.divide(BYTES_PER_MEBIBYTE, 2, RoundingMode.HALF_UP);
 	}
 
 	@Test
@@ -348,6 +364,7 @@ public class MigrateBinaryRunnerTest {
 		assertSame(batchRunner.onlyForTestGetDependencyProvider(), dependencyProvider);
 		assertSame(batchRunner.onlyForTestGetMigrateBinaryStorer(), storerSpy);
 		assertSame(batchRunner.onlyForTestGetHttpHandlerFactory(), httpHandlerFactory);
+		assertSame(batchRunner.onlyForTestGetTimeDifference(), timeDifference);
 		assertSame(batchRunner.onlyForTestGetMigrateBinaryInfo(), migrateBinary);
 	}
 

@@ -37,8 +37,9 @@ public class MigrateBinaryRunnerFactoryImp implements BatchRunnerFactory {
 		MigrateBinaryStorerImp migrateInfoStorer = new MigrateBinaryStorerImp(dependencyProvider,
 				dataGroupHandlerForMigrateBinary);
 		HttpHandlerFactoryImp httpHandlerFactory = new HttpHandlerFactoryImp();
+		TimeDifference timeDifference = new TimeDifferenceImp();
 		return new MigrateBinaryRunner(dependencyProvider, migrateInfoStorer, httpHandlerFactory,
-				migrateInfo);
+				timeDifference, migrateInfo);
 	}
 
 	public SpiderDependencyProvider getDependencyProvider() {

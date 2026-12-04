@@ -69,7 +69,9 @@ public class MigrateBinaryRunnerFactoryTest {
 		MigrateBinaryRunner runner = (MigrateBinaryRunner) factory.factor(migrateInfo);
 
 		assertSame(runner.onlyForTestGetDependencyProvider(), dependencyProvider);
+		assertTrue(runner.onlyForTestGetMigrateBinaryStorer() instanceof MigrateBinaryStorerImp);
 		assertTrue(runner.onlyForTestGetHttpHandlerFactory() instanceof HttpHandlerFactoryImp);
+		assertTrue(runner.onlyForTestGetTimeDifference() instanceof TimeDifferenceImp);
 		assertSame(runner.onlyForTestGetMigrateBinaryInfo(), migrateInfo);
 	}
 
