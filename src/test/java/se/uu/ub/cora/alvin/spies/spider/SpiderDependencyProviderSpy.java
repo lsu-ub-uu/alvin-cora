@@ -25,13 +25,20 @@ import se.uu.ub.cora.storage.RecordStorage;
 import se.uu.ub.cora.storage.StreamStorage;
 import se.uu.ub.cora.storage.archive.RecordArchive;
 import se.uu.ub.cora.storage.archive.ResourceArchive;
+import se.uu.ub.cora.testutils.mcr.MethodCallRecorder;
+import se.uu.ub.cora.testutils.mrv.MethodReturnValues;
 
 public class SpiderDependencyProviderSpy implements SpiderDependencyProvider {
+	public MethodCallRecorder MCR = new MethodCallRecorder();
+	public MethodReturnValues MRV = new MethodReturnValues();
+
+	public SpiderDependencyProviderSpy() {
+		MCR.useMRV(MRV);
+	}
 
 	@Override
 	public RecordStorage getRecordStorage() {
-		// TODO Auto-generated method stub
-		return null;
+		return (RecordStorage) MCR.addCallAndReturnFromMRV();
 	}
 
 	@Override
@@ -60,14 +67,12 @@ public class SpiderDependencyProviderSpy implements SpiderDependencyProvider {
 
 	@Override
 	public DataRecordLinkCollector getDataRecordLinkCollector() {
-		// TODO Auto-generated method stub
-		return null;
+		return (DataRecordLinkCollector) MCR.addCallAndReturnFromMRV();
 	}
 
 	@Override
 	public DataGroupTermCollector getDataGroupTermCollector() {
-		// TODO Auto-generated method stub
-		return null;
+		return (DataGroupTermCollector) MCR.addCallAndReturnFromMRV();
 	}
 
 	@Override
@@ -115,8 +120,7 @@ public class SpiderDependencyProviderSpy implements SpiderDependencyProvider {
 	@Override
 	public RecordTypeHandler getRecordTypeHandlerUsingDataRecordGroup(
 			DataRecordGroup dataRecordGroup) {
-		// TODO Auto-generated method stub
-		return null;
+		return (RecordTypeHandler) MCR.addCallAndReturnFromMRV("dataRecordGroup", dataRecordGroup);
 	}
 
 	@Override
