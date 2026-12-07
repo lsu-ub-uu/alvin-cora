@@ -22,10 +22,11 @@ import java.io.InputStream;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.List;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import se.uu.ub.cora.alvin.batch.BatchRunner;
 import se.uu.ub.cora.data.DataGroup;
-import se.uu.ub.cora.data.DataRecord;
 import se.uu.ub.cora.data.DataRecordGroup;
 import se.uu.ub.cora.data.DataRecordLink;
 import se.uu.ub.cora.httphandler.HttpHandler;
@@ -33,6 +34,7 @@ import se.uu.ub.cora.httphandler.HttpHandlerFactory;
 import se.uu.ub.cora.spider.binary.Uploader;
 import se.uu.ub.cora.spider.dependency.SpiderDependencyProvider;
 import se.uu.ub.cora.spider.dependency.SpiderInstanceProvider;
+import se.uu.ub.cora.spider.record.ConflictException;
 import se.uu.ub.cora.storage.RecordStorage;
 
 public class MigrateBinaryRunner implements BatchRunner, Runnable {
@@ -75,7 +77,6 @@ public class MigrateBinaryRunner implements BatchRunner, Runnable {
 			Error error = new Error(recordId, e.getMessage());
 			migrateInfo.errors.add(error);
 		}
-
 		migrateInfo.amountOfMigratedData = convertBytestoMiB(amountSizeForJob);
 		migrateInfo.mbSec = toMiBpSec(migrateInfo.amountOfMigratedData);
 		migrateInfo.numberOfProcessedRecords++;
@@ -85,7 +86,7 @@ public class MigrateBinaryRunner implements BatchRunner, Runnable {
 	private void tryToMigrateBinariesFromRecordId(String recordId) {
 		List<DataGroup> fileGroups = getFileGroupsForRecordIdFromStorage(recordId);
 		for (DataGroup fileGroup : fileGroups) {
-			migrateBinariesForFileGroup(fileGroup);
+			migrateBinariesForFileGroup(recordId, fileGroup);
 		}
 	}
 
@@ -95,21 +96,30 @@ public class MigrateBinaryRunner implements BatchRunner, Runnable {
 		return fileSection.getAllGroupsWithNameInData("fileGroup");
 	}
 
-	private void migrateBinariesForFileGroup(DataGroup fileGroup) {
+	private void migrateBinariesForFileGroup(String recordId, DataGroup fileGroup) {
 		List<DataGroup> files = fileGroup.getAllGroupsWithNameInData("file");
 		for (DataGroup file : files) {
-			amountSizeForJob += migrateBinaryForFile(file);
+			amountSizeForJob += migrateBinaryForFile(recordId, file);
 		}
 	}
 
-	private int migrateBinaryForFile(DataGroup file) {
+	private int migrateBinaryForFile(String recordId, DataGroup file) {
+		try {
+			return tryToMigrateBinaryForFile(file);
+		} catch (ConflictException e) {
+			Error error = new Error(recordId, "WARNING! Binary not uploaded as: " + e.getMessage());
+			migrateInfo.errors.add(error);
+		}
+		return 0;
+	}
+
+	private int tryToMigrateBinaryForFile(DataGroup file) {
 		String binaryId = getBinaryId(file);
 		InputStream responseBinary = getInputstreamForBinaryFromInfoInFileGroup(binaryId);
 
-		DataRecord binaryDR = uploadBinary(binaryId, responseBinary);
+		DataRecordGroup binaryRG = uploadBinary(binaryId, responseBinary);
 
 		migrateInfo.numberOfMigratedBinaries++;
-		DataRecordGroup binaryRG = binaryDR.getDataRecordGroup();
 		DataGroup masterG = binaryRG.getFirstGroupWithNameInData("master");
 		String fileSizeBinary = masterG.getFirstAtomicValueWithNameInData("fileSize");
 		return Integer.valueOf(fileSizeBinary);
@@ -124,18 +134,27 @@ public class MigrateBinaryRunner implements BatchRunner, Runnable {
 	private InputStream getInputstreamForBinaryFromInfoInFileGroup(String binaryId) {
 		String url = constructBinaryUrlFromUrlTemplateAndFile(binaryId);
 		HttpHandler httpHandler = httpHandlerFactory.factor(url);
+		int responseCode = httpHandler.getResponseCode();
+		if (responseCode != 200) {
+			throw new RuntimeException(
+					"Error downloading binary, from url: " + url + ", responseCode: " + responseCode
+							+ " and " + "responseText: " + httpHandler.getResponseText());
+		}
 		return httpHandler.getResponseBinary();
 	}
 
 	private String constructBinaryUrlFromUrlTemplateAndFile(String binaryId) {
-		String extractedId = binaryId.replaceAll("alvin-record_(.+)-(.+)", "$1");
-		String fileName = binaryId.replaceAll("alvin-record_(.+)-(.+)", "$2");
-		String url = migrateInfo.binaryUrlTemplate.replaceFirst("#RECORDID#", extractedId);
-		url = url.replaceFirst("#BINARYID#", fileName);
-		return url;
+		Pattern pattern = Pattern.compile("^alvin-record_(\\d+)-(.+)$");
+		Matcher matcher = pattern.matcher(binaryId);
+		matcher.matches();
+		String extractedId = matcher.group(1);
+		String fileName = matcher.group(2);
+
+		return migrateInfo.binaryUrlTemplate.replace("#RECORDID#", extractedId)
+				.replace("#BINARYID#", fileName);
 	}
 
-	private DataRecord uploadBinary(String binaryId, InputStream responseBinary) {
+	private DataRecordGroup uploadBinary(String binaryId, InputStream responseBinary) {
 		Uploader uploader = SpiderInstanceProvider.getUploader();
 		return uploader.internalUpload(migrateInfo.userId, "binary", binaryId, responseBinary,
 				"master");
@@ -147,46 +166,15 @@ public class MigrateBinaryRunner implements BatchRunner, Runnable {
 	}
 
 	private BigDecimal toMiBpSec(BigDecimal amountOfDatainMiB) {
-		long millis = timeDifference.getMillisSinceStart();
-		double seconds = millis / 1000D;
-		return amountOfDatainMiB.divide(BigDecimal.valueOf(seconds), 2, RoundingMode.HALF_UP);
+		try {
+			long millis = timeDifference.getMillisSinceStart();
+			double seconds = millis / 1000D;
+
+			return amountOfDatainMiB.divide(BigDecimal.valueOf(seconds), 2, RoundingMode.HALF_UP);
+		} catch (Exception _) {
+			return new BigDecimal("0");
+		}
 	}
-	// DataRecordGroup dataRecordGroup = recordStorage.read("", "2");
-	// räv+vill du läsa
-	// List<String> urls = List.of(
-	// "https://www.alvin-portal.org/alvin/attachment/download/alvin-record:95599/ATTACHMENT-0001",
-	// "https://www.alvin-portal.org/alvin/attachment/download/alvin-record:631044/ATTACHMENT-0001");
-	// int i = 6;
-	// for (String url : urls) {
-	// HttpHandler httpHandler = httpHandlerFactory.factor(url);
-	// InputStream responseBinary = httpHandler.getResponseBinary();
-	//
-	// Uploader uploader = SpiderInstanceProvider.getUploader();
-	//
-	// DataRecord binaryDR = uploader.uploadSpike(migrateInfo.userId, "binary",
-	// String.valueOf(i), responseBinary, "master");
-	//
-	// migrateInfo.numberOfProcessedRecords++;
-	// migrateInfo.numberOfMigratedBinaries++;
-	//
-	// DataRecordGroup binaryRG = binaryDR.getDataRecordGroup();
-	// DataGroup masterG = binaryRG.getFirstGroupWithNameInData("master");
-	//
-	// String fileSizeS = masterG.getFirstAtomicValueWithNameInData("fileSize");
-	// BigDecimal binaryAmountB = new BigDecimal(fileSizeS);
-	// BigDecimal binaryAmountMB = binaryAmountB.divide(new BigDecimal("1048576"), 2,
-	// RoundingMode.HALF_UP);
-	// migrateInfo.amountOfMigratedData = migrateInfo.amountOfMigratedData.add(binaryAmountMB);
-	// Instant end = Instant.now();
-	// long seconds = ChronoUnit.SECONDS.between(start, end);
-	//
-	// BigDecimal mbSec = binaryAmountMB.divide(new BigDecimal(seconds), 2,
-	// RoundingMode.HALF_UP);
-	// migrateInfo.mbSec = mbSec;
-	// i++;
-	// }
-	// migrateInfo.status = "finished";
-	// storeMigrateBinary();
 
 	private void storeMigrateBinary() {
 		storer.store(migrateInfo);

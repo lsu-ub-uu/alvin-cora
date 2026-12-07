@@ -22,28 +22,24 @@ import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertSame;
 import static org.testng.Assert.assertTrue;
 
-import java.io.InputStream;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
-import java.util.ArrayList;
 import java.util.List;
 
 import org.testng.annotations.BeforeMethod;
 import org.testng.annotations.Test;
 
 import se.uu.ub.cora.alvin.spies.spider.SpiderDependencyProviderSpy;
-import se.uu.ub.cora.data.DataRecord;
-import se.uu.ub.cora.data.DataRecordGroup;
 import se.uu.ub.cora.data.DataRecordLink;
 import se.uu.ub.cora.data.spies.DataGroupSpy;
 import se.uu.ub.cora.data.spies.DataRecordGroupSpy;
 import se.uu.ub.cora.data.spies.DataRecordLinkSpy;
-import se.uu.ub.cora.data.spies.DataRecordSpy;
 import se.uu.ub.cora.httphandler.spies.HttpHandlerFactorySpy;
 import se.uu.ub.cora.httphandler.spies.HttpHandlerSpy;
 import se.uu.ub.cora.logger.LoggerProvider;
 import se.uu.ub.cora.logger.spies.LoggerFactorySpy;
 import se.uu.ub.cora.spider.dependency.SpiderInstanceProvider;
+import se.uu.ub.cora.spider.record.ConflictException;
 import se.uu.ub.cora.spider.record.RecordNotFoundException;
 import se.uu.ub.cora.spider.spies.SpiderInstanceFactorySpy;
 import se.uu.ub.cora.spider.spies.UploaderSpy;
@@ -59,7 +55,6 @@ public class MigrateBinaryRunnerTest {
 	private static final String FINISHED = "finished";
 	private static final String STARTED = "started";
 	private static final int TOTAL_NUMBER_TO_PROCESS = 2;
-	private static final int INDEX_BATCH_SIZE = 1000;
 	private static final BigDecimal BYTES_PER_MEBIBYTE = new BigDecimal("1048576");
 	private static final String BINARY_TEMPLATE_URL_ALVIN = ""
 			+ "https://www.alvin-portal.org/alvin/attachment/download/alvin-record:#RECORDID#/#BINARYID#";
@@ -68,18 +63,11 @@ public class MigrateBinaryRunnerTest {
 			+ "http://localhost:8088/fedora/objects/alvin-record:#RECORDID#/datastreams/#BINARYID#/content";
 
 	private SpiderDependencyProviderSpy dependencyProvider;
-	// private Filter migrateBinaryFilter;
 	private RecordStorageSpy recordStorage;
-	private MigrateBinaryInfo migrateBinary;
+	private MigrateBinaryInfo migrateInfo;
 	private MigrateBinaryRunner batchRunner;
 	private MigrateBinaryStorerSpy storerSpy;
-	// long lastLoopBeforeEnd;
 
-	private int start = 0;
-	private int totalNumberOfMatches = 2;
-	// private int numberToReturnForReadList = 2;
-	private List<DataRecordGroup> listOfDataRecordGroups = new ArrayList<>();
-	// private RecordTypeHandlerSpy recordTypeHandlerSpy;
 	private HttpHandlerFactorySpy httpHandlerFactory;
 	private SpiderInstanceFactorySpy spiderInstanceFactorySpy;
 	private TimeDifferenceSpy timeDifference;
@@ -90,42 +78,37 @@ public class MigrateBinaryRunnerTest {
 		createDefaultParameters();
 		setUpSpies();
 		storerSpy = new MigrateBinaryStorerSpy();
-		setUpUploader();
+		setUpUploaderWithMultipleInstancesOfUploaders();
 		timeDifference = new TimeDifferenceSpy();
 		timeDifference.MRV.setReturnValues("getMillisSinceStart", List.of(123456L, 666666L));
 		batchRunner = new MigrateBinaryRunner(dependencyProvider, storerSpy, httpHandlerFactory,
-				timeDifference, migrateBinary);
-		// lastLoopBeforeEnd = (migrateBinary.totalNumberToProcess / INDEX_BATCH_SIZE);
+				timeDifference, migrateInfo);
 
 	}
 
-	private void setUpUploader() {
+	private void setUpUploaderWithMultipleInstancesOfUploaders() {
 		spiderInstanceFactorySpy.MRV.setDefaultReturnValuesSupplier("factorUploader",
-				SpecificUploaderSpy::new);
-
+				this::createUploaderSpy);
 	}
 
-	private class SpecificUploaderSpy extends UploaderSpy {
+	private UploaderSpy createUploaderSpy() {
+		UploaderSpy uSpy = new UploaderSpy();
+		uSpy.MRV.setDefaultReturnValuesSupplier("internalUpload", this::createBinaryRecord);
+		return uSpy;
+	}
 
-		@Override
-		public DataRecord internalUpload(String userId, String type, String id,
-				InputStream inputStream, String representation) {
-			MCR.addCall("userId", userId, "type", type, "id", id, "inputStream", inputStream,
-					"representation", representation);
-			DataRecordSpy binaryRecord = new DataRecordSpy();
-			DataRecordGroupSpy binaryRecordGroup = new DataRecordGroupSpy();
-			DataGroupSpy masterGroup = new DataGroupSpy();
-			binaryRecord.MRV.setDefaultReturnValuesSupplier("getDataRecordGroup",
-					() -> binaryRecordGroup);
+	private DataRecordGroupSpy createBinaryRecord() {
+		DataRecordGroupSpy binaryRecordGroup = new DataRecordGroupSpy();
+		DataGroupSpy masterGroup = new DataGroupSpy();
+		binaryRecordGroup.MRV.setDefaultReturnValuesSupplier("getDataRecordGroup",
+				() -> binaryRecordGroup);
 
-			binaryRecordGroup.MRV.setSpecificReturnValuesSupplier("getFirstGroupWithNameInData",
-					() -> masterGroup, "master");
+		binaryRecordGroup.MRV.setSpecificReturnValuesSupplier("getFirstGroupWithNameInData",
+				() -> masterGroup, "master");
 
-			masterGroup.MRV.setSpecificReturnValuesSupplier("getFirstAtomicValueWithNameInData",
-					() -> BINARY_FILE_SIZE, "fileSize");
-			return binaryRecord;
-		}
-
+		masterGroup.MRV.setSpecificReturnValuesSupplier("getFirstAtomicValueWithNameInData",
+				() -> BINARY_FILE_SIZE, "fileSize");
+		return binaryRecordGroup;
 	}
 
 	private void setUpProviders() {
@@ -138,10 +121,9 @@ public class MigrateBinaryRunnerTest {
 
 	private void createDefaultParameters() {
 		String userId = "someUserId";
-		// migrateBinaryFilter = new Filter();
-		migrateBinary = new MigrateBinaryInfo("someRecordId", List.of(RECORD_ID_1, RECORD_ID_2),
+		migrateInfo = new MigrateBinaryInfo("someRecordId", List.of(RECORD_ID_1, RECORD_ID_2),
 				userId, BINARY_TEMPLATE_URL_ALVIN);
-		migrateBinary.totalNumberToProcess = TOTAL_NUMBER_TO_PROCESS;
+		migrateInfo.totalNumberToProcess = TOTAL_NUMBER_TO_PROCESS;
 	}
 
 	private void setUpSpies() {
@@ -175,8 +157,8 @@ public class MigrateBinaryRunnerTest {
 
 	private DataGroupSpy createFileSection(String recordId) {
 		DataGroupSpy fileSection = new DataGroupSpy();
-		DataGroupSpy fileGroup1 = createFileGroup(recordId, "FG1");
-		DataGroupSpy fileGroup2 = createFileGroup(recordId, "FG2");
+		DataGroupSpy fileGroup1 = createFileGroup(recordId, "ATTACHMENT1-");
+		DataGroupSpy fileGroup2 = createFileGroup(recordId, "ATTACHMENT2-");
 		fileSection.MRV.setSpecificReturnValuesSupplier("getAllGroupsWithNameInData",
 				() -> List.of(fileGroup1, fileGroup2), "fileGroup");
 		return fileSection;
@@ -184,32 +166,32 @@ public class MigrateBinaryRunnerTest {
 
 	private DataGroupSpy createFileGroup(String recordId, String fileGroupPrefix) {
 		DataGroupSpy fileGroup = new DataGroupSpy();
-		DataGroupSpy file = createFile(recordId, fileGroupPrefix, "FILE1");
-		DataGroupSpy file2 = createFile(recordId, fileGroupPrefix, "FILE2");
+		DataGroupSpy file = createFile(recordId, fileGroupPrefix + "0001");
+		DataGroupSpy file2 = createFile(recordId, fileGroupPrefix + "0002");
 		fileGroup.MRV.setSpecificReturnValuesSupplier("getAllGroupsWithNameInData",
 				() -> List.of(file, file2), "file");
 		return fileGroup;
 	}
 
-	private DataGroupSpy createFile(String recordId, String fileGroup, String fileName) {
+	private DataGroupSpy createFile(String recordId, String fileName) {
 		DataGroupSpy file = new DataGroupSpy();
-		DataRecordLinkSpy fileLocation = createFileLocation(recordId, fileGroup, fileName);
+		DataRecordLinkSpy fileLocation = createFileLocation(recordId, fileName);
 		file.MRV.setSpecificReturnValuesSupplier("getFirstChildOfTypeAndName", () -> fileLocation,
 				DataRecordLink.class, "fileLocation");
 
 		return file;
 	}
 
-	private DataRecordLinkSpy createFileLocation(String recordId, String fileGroup,
-			String fileName) {
+	private DataRecordLinkSpy createFileLocation(String recordId, String fileName) {
 		DataRecordLinkSpy fileLocation = new DataRecordLinkSpy();
 		fileLocation.MRV.setDefaultReturnValuesSupplier("getLinkedRecordId",
-				() -> createBinaryId(recordId, fileGroup, fileName));
+				() -> createBinaryId(recordId, fileName));
 		return fileLocation;
 	}
 
-	private String createBinaryId(String recordId, String fileGroup, String fileName) {
-		return "alvin-record_" + recordId + "-" + fileGroup + fileName;
+	private String createBinaryId(String recordId, String fileName) {
+		// <linkedRecordId>alvin-record_21258-ATTACHMENT-0001</linkedRecordId>
+		return "alvin-record_" + recordId + "-" + fileName;
 	}
 
 	@Test
@@ -235,8 +217,8 @@ public class MigrateBinaryRunnerTest {
 		recordStorage.MCR.assertCalledParameters("read", ALVIN_RECORD, RECORD_ID_1);
 		recordStorage.MCR.assertCalledParameters("read", ALVIN_RECORD, RECORD_ID_2);
 
-		storerSpy.MCR.assertParameterAsEqual("store", 0, "migrateBinaryInfo", migrateBinary);
-		Error error = migrateBinary.errors.get(0);
+		storerSpy.MCR.assertParameterAsEqual("store", 0, "migrateBinaryInfo", migrateInfo);
+		Error error = migrateInfo.errors.get(0);
 		assertEquals(error.recordId, RECORD_ID_2);
 		assertEquals(error.message, e.getMessage());
 	}
@@ -253,7 +235,7 @@ public class MigrateBinaryRunnerTest {
 
 		storerSpy.MCR.assertNumberOfCallsToMethod("store", 3);
 
-		storerSpy.MCR.assertParameterAsEqual("store", 0, "migrateBinary.status", "started");
+		storerSpy.MCR.assertParameterAsEqual("store", 0, "migrateBinary.status", STARTED);
 		storerSpy.MCR.assertParameterAsEqual("store", 0, "migrateBinary.numberOfProcessedRecords",
 				1);
 		storerSpy.MCR.assertParameterAsEqual("store", 0, "migrateBinary.numberOfMigratedBinaries",
@@ -276,7 +258,7 @@ public class MigrateBinaryRunnerTest {
 		storerSpy.MCR.assertParameterAsEqual("store", 1, "migrateBinary.mbSec",
 				getExpectedMiBSec(1, amountMiBSecondUpdate));
 
-		storerSpy.MCR.assertParameterAsEqual("store", 2, "migrateBinary.status", "finished");
+		storerSpy.MCR.assertParameterAsEqual("store", 2, "migrateBinary.status", FINISHED);
 	}
 
 	private BigDecimal getExpectedMiBSec(int timerCallNo, BigDecimal amountMiBFirstUpdate) {
@@ -295,22 +277,18 @@ public class MigrateBinaryRunnerTest {
 	public void testCreatedHttpHandlerWithCorrectUrlToGetBinary() {
 		batchRunner.run();
 
-		// String url1 = "https://www.alvin-portal.org/alvin/attachment/download/alvin-record:"
-		// + RECORD_ID_1 + "/FG1FILE1";
-		// String url2 = "https://www.alvin-portal.org/alvin/attachment/download/alvin-record:"
-		// + RECORD_ID_2 + "/FG1FILE1";
 		httpHandlerFactory.MCR.assertNumberOfCallsToMethod("factor", 8);
-		assertCreatedHttpHandlerForRecordIdAndFileId(RECORD_ID_LINK1, "FG1FILE1");
-		assertCreatedHttpHandlerForRecordIdAndFileId(RECORD_ID_LINK1, "FG1FILE2");
+		assertCreatedHttpHandlerForRecordIdAndFileId(RECORD_ID_LINK1, "ATTACHMENT1-0001");
+		assertCreatedHttpHandlerForRecordIdAndFileId(RECORD_ID_LINK1, "ATTACHMENT1-0002");
 
-		assertCreatedHttpHandlerForRecordIdAndFileId(RECORD_ID_LINK1, "FG2FILE1");
-		assertCreatedHttpHandlerForRecordIdAndFileId(RECORD_ID_LINK1, "FG2FILE2");
+		assertCreatedHttpHandlerForRecordIdAndFileId(RECORD_ID_LINK1, "ATTACHMENT2-0001");
+		assertCreatedHttpHandlerForRecordIdAndFileId(RECORD_ID_LINK1, "ATTACHMENT2-0002");
 
-		assertCreatedHttpHandlerForRecordIdAndFileId(RECORD_ID_LINK2, "FG1FILE1");
-		assertCreatedHttpHandlerForRecordIdAndFileId(RECORD_ID_LINK2, "FG1FILE2");
+		assertCreatedHttpHandlerForRecordIdAndFileId(RECORD_ID_LINK2, "ATTACHMENT1-0001");
+		assertCreatedHttpHandlerForRecordIdAndFileId(RECORD_ID_LINK2, "ATTACHMENT1-0002");
 
-		assertCreatedHttpHandlerForRecordIdAndFileId(RECORD_ID_LINK2, "FG2FILE1");
-		assertCreatedHttpHandlerForRecordIdAndFileId(RECORD_ID_LINK2, "FG2FILE2");
+		assertCreatedHttpHandlerForRecordIdAndFileId(RECORD_ID_LINK2, "ATTACHMENT2-0001");
+		assertCreatedHttpHandlerForRecordIdAndFileId(RECORD_ID_LINK2, "ATTACHMENT2-0002");
 	}
 
 	private void assertCreatedHttpHandlerForRecordIdAndFileId(String recordId, String fileId) {
@@ -319,9 +297,8 @@ public class MigrateBinaryRunnerTest {
 	}
 
 	private String getClassicUrl(String recordId, String fileId) {
-		String url = migrateBinary.binaryUrlTemplate.replaceAll("#RECORDID#", recordId);
-		url = url.replaceAll("#BINARYID#", fileId);
-		return url;
+		String url = migrateInfo.binaryUrlTemplate.replaceAll("#RECORDID#", recordId);
+		return url.replaceAll("#BINARYID#", fileId);
 	}
 
 	@Test
@@ -331,29 +308,88 @@ public class MigrateBinaryRunnerTest {
 		httpHandlerFactory.MCR.assertNumberOfCallsToMethod("factor", 8);
 		spiderInstanceFactorySpy.MCR.assertNumberOfCallsToMethod("factorUploader", 8);
 
-		assertCallToUpload(0, RECORD_ID_LINK1, "FG1", "FILE1");
-		assertCallToUpload(1, RECORD_ID_LINK1, "FG1", "FILE2");
-		assertCallToUpload(2, RECORD_ID_LINK1, "FG2", "FILE1");
-		assertCallToUpload(3, RECORD_ID_LINK1, "FG2", "FILE2");
-		assertCallToUpload(4, RECORD_ID_LINK2, "FG1", "FILE1");
-		assertCallToUpload(5, RECORD_ID_LINK2, "FG1", "FILE2");
-		assertCallToUpload(6, RECORD_ID_LINK2, "FG2", "FILE1");
-		assertCallToUpload(7, RECORD_ID_LINK2, "FG2", "FILE2");
-
+		assertCallToUpload(0, RECORD_ID_LINK1, "ATTACHMENT1-0001");
+		assertCallToUpload(1, RECORD_ID_LINK1, "ATTACHMENT1-0002");
+		assertCallToUpload(2, RECORD_ID_LINK1, "ATTACHMENT2-0001");
+		assertCallToUpload(3, RECORD_ID_LINK1, "ATTACHMENT2-0002");
+		assertCallToUpload(4, RECORD_ID_LINK2, "ATTACHMENT1-0001");
+		assertCallToUpload(5, RECORD_ID_LINK2, "ATTACHMENT1-0002");
+		assertCallToUpload(6, RECORD_ID_LINK2, "ATTACHMENT2-0001");
+		assertCallToUpload(7, RECORD_ID_LINK2, "ATTACHMENT2-0002");
 	}
 
-	private void assertCallToUpload(int uploadCallNo, String recordIdLink, String fileGroup,
-			String fileName) {
-		String classicUrl = getClassicUrl(recordIdLink, fileGroup + fileName);
+	private void assertCallToUpload(int uploadCallNo, String recordIdLink, String fileName) {
+		String classicUrl = getClassicUrl(recordIdLink, fileName);
 
 		HttpHandlerSpy httpHandler = (HttpHandlerSpy) httpHandlerFactory.MCR
 				.assertCalledParametersReturn("factor", classicUrl);
 		UploaderSpy uploaderSpy = (UploaderSpy) spiderInstanceFactorySpy.MCR
 				.getReturnValue("factorUploader", uploadCallNo);
 
-		uploaderSpy.MCR.assertParameters("internalUpload", 0, migrateBinary.userId, "binary",
-				createBinaryId(recordIdLink, fileGroup, fileName),
+		uploaderSpy.MCR.assertParameters("internalUpload", 0, migrateInfo.userId, "binary",
+				createBinaryId(recordIdLink, fileName),
 				httpHandler.MCR.getReturnValue("getResponseBinary", 0), "master");
+	}
+
+	@Test
+	public void testErrorFactoringURLCanLeadToZeroTimeDifference() {
+		RuntimeException e = new RuntimeException("url is wrong");
+		httpHandlerFactory.MRV.setAlwaysThrowException("factor", e);
+		timeDifference.MRV.setReturnValues("getMillisSinceStart", List.of(0L));
+
+		batchRunner.run();
+
+		storerSpy.MCR.assertParameterAsEqual("store", 0, "migrateBinary.mbSec",
+				new BigDecimal("0"));
+	}
+
+	@Test
+	public void testErrorReadingBinary() {
+		HttpHandlerSpy httpHandlerSpy = new HttpHandlerSpy();
+		httpHandlerSpy.MRV.setDefaultReturnValuesSupplier("getResponseCode", () -> 404);
+		httpHandlerSpy.MRV.setDefaultReturnValuesSupplier("getResponseText",
+				() -> "Attachment not found");
+		httpHandlerFactory.MRV.setDefaultReturnValuesSupplier("factor", () -> httpHandlerSpy);
+
+		batchRunner.run();
+
+		storerSpy.MCR.assertParameterAsEqual("store", 0, "migrateBinaryInfo", migrateInfo);
+		assertEquals(migrateInfo.errors.size(), 2);
+		Error error = migrateInfo.errors.get(0);
+
+		assertEquals(error.recordId, RECORD_ID_1);
+		assertEquals(error.message,
+				"Error downloading binary, from url: "
+						+ getClassicUrl(RECORD_ID_LINK1, "ATTACHMENT1-0001")
+						+ ", responseCode: 404 and responseText: Attachment not found");
+	}
+
+	@Test
+	public void testBinaryAlreadyUploadedCreateErrorAndCarryOn() {
+		setUpUploaderThrowsConflictException();
+
+		batchRunner.run();
+
+		storerSpy.MCR.assertParameterAsEqual("store", 0, "migrateBinaryInfo", migrateInfo);
+		assertEquals(migrateInfo.errors.size(), 8);
+		Error error0 = migrateInfo.errors.get(0);
+		assertEquals(error0.recordId, RECORD_ID_1);
+		assertEquals(error0.message, "WARNING! Binary not uploaded as: " + "some error uploading");
+		Error error7 = migrateInfo.errors.get(0);
+		assertEquals(error7.recordId, RECORD_ID_1);
+		assertEquals(error7.message, "WARNING! Binary not uploaded as: " + "some error uploading");
+	}
+
+	private void setUpUploaderThrowsConflictException() {
+		spiderInstanceFactorySpy.MRV.setDefaultReturnValuesSupplier("factorUploader",
+				this::createUploaderSpyThrowsConflictException);
+	}
+
+	private UploaderSpy createUploaderSpyThrowsConflictException() {
+		UploaderSpy uSpy = new UploaderSpy();
+		uSpy.MRV.setAlwaysThrowException("internalUpload",
+				ConflictException.withMessage("some error uploading"));
+		return uSpy;
 	}
 
 	@Test
@@ -364,7 +400,7 @@ public class MigrateBinaryRunnerTest {
 		assertSame(batchRunner.onlyForTestGetMigrateBinaryStorer(), storerSpy);
 		assertSame(batchRunner.onlyForTestGetHttpHandlerFactory(), httpHandlerFactory);
 		assertSame(batchRunner.onlyForTestGetTimeDifference(), timeDifference);
-		assertSame(batchRunner.onlyForTestGetMigrateBinaryInfo(), migrateBinary);
+		assertSame(batchRunner.onlyForTestGetMigrateBinaryInfo(), migrateInfo);
 	}
 
 }
