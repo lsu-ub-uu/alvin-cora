@@ -46,7 +46,7 @@ import se.uu.ub.cora.spider.spies.UploaderSpy;
 import se.uu.ub.cora.storage.spies.RecordStorageSpy;
 
 public class MigrateBinaryRunnerTest {
-	private static final String BINARY_FILE_SIZE = "12345678";
+	private static final String BINARY_FILE_SIZE = "9123456789";
 	private static final String ALVIN_RECORD = "alvin-record";
 	private static final String RECORD_ID_LINK1 = "7987";
 	private static final String RECORD_ID_LINK2 = "6666";
@@ -240,7 +240,7 @@ public class MigrateBinaryRunnerTest {
 				1);
 		storerSpy.MCR.assertParameterAsEqual("store", 0, "migrateBinary.numberOfMigratedBinaries",
 				4);
-		int fileSize = Integer.parseInt(BINARY_FILE_SIZE);
+		long fileSize = Long.parseLong(BINARY_FILE_SIZE);
 		BigDecimal amountMiBFirstUpdate = convertBytesToMiB(4 * fileSize);
 		storerSpy.MCR.assertParameterAsEqual("store", 0, "migrateBinary.amountOfMigratedData",
 				amountMiBFirstUpdate);
@@ -255,6 +255,8 @@ public class MigrateBinaryRunnerTest {
 		BigDecimal amountMiBSecondUpdate = convertBytesToMiB(8 * fileSize);
 		storerSpy.MCR.assertParameterAsEqual("store", 1, "migrateBinary.amountOfMigratedData",
 				amountMiBSecondUpdate);
+		storerSpy.MCR.assertParameterAsEqual("store", 1, "migrateBinary.amountOfMigratedData",
+				BigDecimal.valueOf(69606.45));
 		storerSpy.MCR.assertParameterAsEqual("store", 1, "migrateBinary.mbSec",
 				getExpectedMiBSec(1, amountMiBSecondUpdate));
 
@@ -264,11 +266,11 @@ public class MigrateBinaryRunnerTest {
 	private BigDecimal getExpectedMiBSec(int timerCallNo, BigDecimal amountMiBFirstUpdate) {
 		long partialTime = (long) timeDifference.MCR.getReturnValue("getMillisSinceStart",
 				timerCallNo);
-		double seconds = partialTime / 1000;
+		double seconds = partialTime / 1000D;
 		return amountMiBFirstUpdate.divide(BigDecimal.valueOf(seconds), 2, RoundingMode.HALF_UP);
 	}
 
-	private BigDecimal convertBytesToMiB(int fourTime) {
+	private BigDecimal convertBytesToMiB(long fourTime) {
 		BigDecimal binaryAmountB = new BigDecimal(fourTime);
 		return binaryAmountB.divide(BYTES_PER_MEBIBYTE, 2, RoundingMode.HALF_UP);
 	}

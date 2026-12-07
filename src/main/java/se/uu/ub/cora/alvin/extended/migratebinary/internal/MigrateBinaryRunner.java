@@ -45,7 +45,7 @@ public class MigrateBinaryRunner implements BatchRunner, Runnable {
 	private RecordStorage recordStorage;
 	private MigrateBinaryStorer storer;
 	private HttpHandlerFactory httpHandlerFactory;
-	private int amountSizeForJob = 0;
+	private long amountSizeForJob = 0;
 	private TimeDifference timeDifference;
 
 	public MigrateBinaryRunner(SpiderDependencyProvider dependencyProvider,
@@ -103,17 +103,17 @@ public class MigrateBinaryRunner implements BatchRunner, Runnable {
 		}
 	}
 
-	private int migrateBinaryForFile(String recordId, DataGroup file) {
+	private long migrateBinaryForFile(String recordId, DataGroup file) {
 		try {
 			return tryToMigrateBinaryForFile(file);
 		} catch (ConflictException e) {
 			Error error = new Error(recordId, "WARNING! Binary not uploaded as: " + e.getMessage());
 			migrateInfo.errors.add(error);
 		}
-		return 0;
+		return 0L;
 	}
 
-	private int tryToMigrateBinaryForFile(DataGroup file) {
+	private long tryToMigrateBinaryForFile(DataGroup file) {
 		String binaryId = getBinaryId(file);
 		InputStream responseBinary = getInputstreamForBinaryFromInfoInFileGroup(binaryId);
 
@@ -122,7 +122,7 @@ public class MigrateBinaryRunner implements BatchRunner, Runnable {
 		migrateInfo.numberOfMigratedBinaries++;
 		DataGroup masterG = binaryRG.getFirstGroupWithNameInData("master");
 		String fileSizeBinary = masterG.getFirstAtomicValueWithNameInData("fileSize");
-		return Integer.valueOf(fileSizeBinary);
+		return Long.parseLong(fileSizeBinary);
 	}
 
 	private String getBinaryId(DataGroup file) {
@@ -160,8 +160,8 @@ public class MigrateBinaryRunner implements BatchRunner, Runnable {
 				"master");
 	}
 
-	private BigDecimal convertBytestoMiB(int amountSizeForRecord) {
-		BigDecimal binaryAmountB = new BigDecimal(amountSizeForRecord);
+	private BigDecimal convertBytestoMiB(long amountSizeForRecord) {
+		BigDecimal binaryAmountB = BigDecimal.valueOf(amountSizeForRecord);
 		return binaryAmountB.divide(BYTES_PER_MEBIBYTE, 2, RoundingMode.HALF_UP);
 	}
 
