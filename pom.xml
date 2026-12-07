@@ -41,8 +41,8 @@
 		<httphandler-spies.version>1.7.0</httphandler-spies.version>
 		<json.version>3.11.0</json.version>
 		<initialize.version>1.8.0</initialize.version>
-		<spider.version>10.16-SNAPSHOT</spider.version>
-		<spider-spies.version>2.3-SNAPSHOT</spider-spies.version>
+		<spider.version>10.16.0</spider.version>
+		<spider-spies.version>2.3.0</spider-spies.version>
 		<recordLock.version>1.1.0</recordLock.version>
 		<therest.version>13.8.0</therest.version>
 		<beefeater.version>4.0.0</beefeater.version>
