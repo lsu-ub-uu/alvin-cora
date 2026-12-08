@@ -80,7 +80,7 @@ public class MigrateBinaryRunnerTest {
 		storerSpy = new MigrateBinaryStorerSpy();
 		setUpUploaderWithMultipleInstancesOfUploaders();
 		timeDifference = new TimeDifferenceSpy();
-		timeDifference.MRV.setReturnValues("getMillisSinceStart", List.of(123456L, 666666L));
+		timeDifference.MRV.setReturnValues("getMillisSinceStart", List.of(123456L, 666666666L));
 		batchRunner = new MigrateBinaryRunner(dependencyProvider, storerSpy, httpHandlerFactory,
 				timeDifference, migrateInfo);
 
@@ -244,6 +244,10 @@ public class MigrateBinaryRunnerTest {
 		BigDecimal amountMiBFirstUpdate = convertBytesToMiB(4 * fileSize);
 		storerSpy.MCR.assertParameterAsEqual("store", 0, "migrateBinary.amountOfMigratedData",
 				amountMiBFirstUpdate);
+
+		storerSpy.MCR.assertParameterAsEqual("store", 0, "migrateBinary.elapsedTime",
+				"00h 02m 03s");
+
 		storerSpy.MCR.assertParameterAsEqual("store", 0, "migrateBinary.mbSec",
 				getExpectedMiBSec(0, amountMiBFirstUpdate));
 
@@ -257,9 +261,13 @@ public class MigrateBinaryRunnerTest {
 				amountMiBSecondUpdate);
 		storerSpy.MCR.assertParameterAsEqual("store", 1, "migrateBinary.amountOfMigratedData",
 				BigDecimal.valueOf(69606.45));
+		storerSpy.MCR.assertParameterAsEqual("store", 1, "migrateBinary.elapsedTime",
+				"185h 11m 06s");
 		storerSpy.MCR.assertParameterAsEqual("store", 1, "migrateBinary.mbSec",
 				getExpectedMiBSec(1, amountMiBSecondUpdate));
 
+		storerSpy.MCR.assertParameterAsEqual("store", 2, "migrateBinary.elapsedTime",
+				"185h 11m 06s");
 		storerSpy.MCR.assertParameterAsEqual("store", 2, "migrateBinary.status", FINISHED);
 	}
 

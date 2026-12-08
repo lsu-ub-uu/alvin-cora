@@ -55,6 +55,7 @@ public class MigrateBinaryInfoTest {
 		assertEquals(migrateInfo.errors, Collections.EMPTY_LIST);
 		assertEquals(migrateInfo.numberOfMigratedBinaries, 0);
 		assertEquals(migrateInfo.amountOfMigratedData, new BigDecimal("0"));
+		assertEquals(migrateInfo.elapsedTime, "");
 		assertEquals(migrateInfo.mbSec, new BigDecimal("0"));
 	}
 

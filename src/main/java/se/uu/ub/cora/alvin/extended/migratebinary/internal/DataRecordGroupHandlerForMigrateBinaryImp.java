@@ -45,6 +45,7 @@ public class DataRecordGroupHandlerForMigrateBinaryImp
 		updateNumOfProcessedRecords(migrateBinary, existingMigrateBinary);
 		updateNumberOfMigratedBinaries(migrateBinary, existingMigrateBinary);
 		updateAmountOfMigratedData(migrateBinary, existingMigrateBinary);
+		updateElapsedTime(migrateBinary, existingMigrateBinary);
 		updateMbSec(migrateBinary, existingMigrateBinary);
 		replaceIndexErrors(migrateBinary, existingMigrateBinary);
 		updateStatus(migrateBinary, existingMigrateBinary);
@@ -112,6 +113,11 @@ public class DataRecordGroupHandlerForMigrateBinaryImp
 		error.setRepeatId(String.valueOf(repeatId));
 		addAtomicValueToDataGroup("recordId", indexError.recordId, error);
 		addAtomicValueToDataGroup("message", indexError.message, error);
+	}
+
+	private void updateElapsedTime(MigrateBinaryInfo migrateBinary,
+			DataRecordGroup existingMigrateBinary) {
+		replaceAtomicChild(existingMigrateBinary, "elapsedTime", migrateBinary.elapsedTime);
 	}
 
 	private void updateStatus(MigrateBinaryInfo migrateBinary,

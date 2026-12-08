@@ -34,12 +34,20 @@ public class MigrateBinaryStorerSpy implements MigrateBinaryStorer {
 		// special to record the number of processed and errors, by each call
 		MCR.addCall("migrateBinaryInfo", migrateBinaryInfo,
 				"migrateBinary.numberOfProcessedRecords",
-				migrateBinaryInfo.numberOfProcessedRecords, "migrateBinary.errors",
-				new ArrayList<>(migrateBinaryInfo.errors), "migrateBinary.status",
-				migrateBinaryInfo.status, "migrateBinary.numberOfMigratedBinaries",
-				migrateBinaryInfo.numberOfMigratedBinaries, "migrateBinary.amountOfMigratedData",
-				migrateBinaryInfo.amountOfMigratedData, "migrateBinary.mbSec",
-				migrateBinaryInfo.mbSec);
+				migrateBinaryInfo.numberOfProcessedRecords,
+
+				"migrateBinary.errors", new ArrayList<>(migrateBinaryInfo.errors),
+
+				"migrateBinary.status", migrateBinaryInfo.status,
+
+				"migrateBinary.numberOfMigratedBinaries",
+				migrateBinaryInfo.numberOfMigratedBinaries,
+
+				"migrateBinary.amountOfMigratedData", migrateBinaryInfo.amountOfMigratedData,
+
+				"migrateBinary.elapsedTime", migrateBinaryInfo.elapsedTime,
+
+				"migrateBinary.mbSec", migrateBinaryInfo.mbSec);
 		this.migrateBinaryInfo = migrateBinaryInfo;
 		errors.addAll(migrateBinaryInfo.errors);
 	}

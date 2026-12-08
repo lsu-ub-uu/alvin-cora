@@ -21,6 +21,7 @@ package se.uu.ub.cora.alvin.extended.migratebinary.internal;
 import java.io.InputStream;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.Duration;
 import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -47,6 +48,7 @@ public class MigrateBinaryRunner implements BatchRunner, Runnable {
 	private HttpHandlerFactory httpHandlerFactory;
 	private long amountSizeForJob = 0;
 	private TimeDifference timeDifference;
+	private long millisSinceStart;
 
 	public MigrateBinaryRunner(SpiderDependencyProvider dependencyProvider,
 			MigrateBinaryStorer storer, HttpHandlerFactory httpHandlerFactory,
@@ -78,6 +80,8 @@ public class MigrateBinaryRunner implements BatchRunner, Runnable {
 			migrateInfo.errors.add(error);
 		}
 		migrateInfo.amountOfMigratedData = convertBytestoMiB(amountSizeForJob);
+		millisSinceStart = timeDifference.getMillisSinceStart();
+		migrateInfo.elapsedTime = calculateElapsedTime();
 		migrateInfo.mbSec = toMiBpSec(migrateInfo.amountOfMigratedData);
 		migrateInfo.numberOfProcessedRecords++;
 		storeMigrateBinary();
@@ -165,10 +169,16 @@ public class MigrateBinaryRunner implements BatchRunner, Runnable {
 		return binaryAmountB.divide(BYTES_PER_MEBIBYTE, 2, RoundingMode.HALF_UP);
 	}
 
+	private String calculateElapsedTime() {
+		Duration duration = Duration.ofMillis(millisSinceStart);
+
+		return String.format("%02dh %02dm %02ds", duration.toHours(), duration.toMinutesPart(),
+				duration.toSecondsPart());
+	}
+
 	private BigDecimal toMiBpSec(BigDecimal amountOfDatainMiB) {
 		try {
-			long millis = timeDifference.getMillisSinceStart();
-			double seconds = millis / 1000D;
+			double seconds = millisSinceStart / 1000D;
 
 			return amountOfDatainMiB.divide(BigDecimal.valueOf(seconds), 2, RoundingMode.HALF_UP);
 		} catch (Exception _) {

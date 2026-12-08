@@ -32,6 +32,7 @@ public class MigrateBinaryInfo {
 	public BigDecimal amountOfMigratedData = new BigDecimal(0);
 	public BigDecimal mbSec = new BigDecimal(0);
 	public String status = "started";
+	public String elapsedTime = "";
 	public List<Error> errors = new ArrayList<>();
 	public String userId;
 	public String binaryUrlTemplate;

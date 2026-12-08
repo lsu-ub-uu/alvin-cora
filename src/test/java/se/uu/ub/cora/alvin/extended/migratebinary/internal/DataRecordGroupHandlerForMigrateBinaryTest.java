@@ -105,6 +105,7 @@ public class DataRecordGroupHandlerForMigrateBinaryTest {
 				numberOfMigratedBinaries 34
 				amountOfMigratedData 3423434434
 				status someStatus
+				elapsedTime someTime
 				error
 					recordId someRecordId
 					message some read error message
@@ -150,6 +151,13 @@ public class DataRecordGroupHandlerForMigrateBinaryTest {
 		dataGroupHandler.updateDataRecordGroup(migrateBinary, existingMigrateBinary);
 
 		assertRemoveAndAdded("status", migrateBinary.status);
+	}
+
+	@Test
+	public void testElapsedTime() {
+		dataGroupHandler.updateDataRecordGroup(migrateBinary, existingMigrateBinary);
+
+		assertRemoveAndAdded("elapsedTime", migrateBinary.elapsedTime);
 	}
 
 	@Test
